@@ -173,7 +173,10 @@
     return b;
   }
   function cmd(func, args) {
-    if (P.frame && P.frame.contentWindow) P.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*");
+    var m = P.media; if (!m) return;
+    if (func === "pauseVideo") m.pause();
+    else if (func === "playVideo") m.play().catch(function () {});
+    else if (func === "seekTo") m.currentTime = (args && args[0]) || 0;
   }
   function playQueue(list, i) {
     P.queue = list.slice(); P.idx = i; load();
@@ -186,22 +189,35 @@
     var s = P.queue[P.idx]; if (!s) return;
     var b = ensurePlayer(); b.classList.add("on");
     var box = b.querySelector(".vid"); box.innerHTML = "";
-    var f = document.createElement("iframe");
-    f.setAttribute("allow", "autoplay; encrypted-media");
-    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    f.src = "https://www.youtube-nocookie.com/embed/" + s.id + "?autoplay=1&enablejsapi=1&playsinline=1&controls=0&origin=" + encodeURIComponent(location.origin);
-    f.onload = function () { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); };
-    box.appendChild(f); P.frame = f;
+    var v = document.createElement("video");
+    v.playsInline = true; v.preload = "auto"; v.autoplay = true;
+    v.setAttribute("referrerpolicy", "no-referrer");
+    box.appendChild(v);
+    P.media = v; P.tok = (P.tok || 0) + 1;
+    var tok = P.tok;
     P.playing = true; P.t = 0; P.d = s.len || 0;
+    v.addEventListener("timeupdate", function () { if (P.media === v) { P.t = v.currentTime; paint(); } });
+    v.addEventListener("loadedmetadata", function () { if (P.media === v && isFinite(v.duration)) { P.d = v.duration; paint(); } });
+    v.addEventListener("play", function () { if (P.media === v) { P.playing = true; paint(); } });
+    v.addEventListener("pause", function () { if (P.media === v) { P.playing = false; paint(); } });
+    v.addEventListener("ended", function () { if (P.media === v) onSongEnd(); });
     b.querySelector(".t").textContent = s.title;
     b.querySelector(".a").textContent = s.artist;
     paint();
     document.querySelectorAll(".ytm-row").forEach(function (r) { r.classList.toggle("playing", r.dataset.id === s.id); });
+    window.__nkysGetStreams(s.id).then(function (list) {
+      if (tok !== P.tok || !v.isConnected) return;
+      var pick = (list || []).filter(function (x) { return x && x.url && !x.live; })[0];
+      if (!pick) { P.playing = false; b.querySelector(".t").textContent = s.title + "（再生できません）"; paint(); return; }
+      v.src = pick.audioUrl || pick.url;
+      v.play().catch(function () { P.playing = false; paint(); });
+    });
   }
   function stopMusic() {
     if (!P.el) return;
-    P.el.classList.remove("on"); P.el.querySelector(".vid").innerHTML = ""; P.frame = null; P.playing = false;
-    document.body.classList.remove("nk-mp-on");
+    P.el.classList.remove("on"); P.el.querySelector(".vid").innerHTML = "";
+    if (P.media) { P.media.pause(); P.media.removeAttribute("src"); P.media.load(); }
+    P.media = null; P.playing = false;
   }
   function paint() {
     if (window.__nkMusicPaint) window.__nkMusicPaint();
@@ -740,19 +756,7 @@
       };
       addEventListener("message", T.onMsg);
 
-      function useIframe() {
-        if (!T || T !== me) return;
-        T.mode = "iframe"; T.video = null; T.audio = null;
-        var box = q(".tvp-media"); box.innerHTML = "";
-        var f = document.createElement("iframe");
-        f.setAttribute("allow", "autoplay; encrypted-media; fullscreen");
-        f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-        f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&enablejsapi=1&playsinline=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&modestbranding=1&origin=" + encodeURIComponent(location.origin);
-        f.onload = function () { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); spin(false); };
-        box.appendChild(f); T.frame = f; T.playing = true;
-        var sel = q(".ql"); sel.innerHTML = '<option>自動</option>'; sel.disabled = true;
-        paint(); wake();
-      }
+      function useIframe() { msg("ストリームを取得できませんでした", true); spin(false); }
 
       function useStream(s, at) {
         if (!T || T !== me) return;
@@ -779,7 +783,7 @@
           var i = T.streams.indexOf(s);
           var nx = T.streams.slice(i + 1).find(function (x) { return !x.live; });
           if (nx) { msg("別の画質で再試行しています…"); selectQ(nx, T.t); }
-          else { msg("YouTube プレーヤーで再生します"); useIframe(); }
+          else { msg("ストリームを取得できませんでした", true); spin(false); }
         });
         var p = v.play(); if (p && p.catch) p.catch(function () { if (!T || T !== me) return; T.playing = false; paint(); });
         T.cur = s;
@@ -811,7 +815,7 @@
         sel.innerHTML = streams.map(function (s, i) { return '<option value="' + i + '">' + H(s.h ? s.h + "p" : s.label) + "</option>"; }).join("");
         /* 既定は 1080p 以下で最も高い画質 */
         var first = streams.find(function (s) { return s.h && s.h <= 1080; }) || streams[0];
-        if (first) selectQ(first, startAt); else { msg("YouTube プレーヤーで再生します"); useIframe(); }
+        if (first) selectQ(first, startAt); else { msg("ストリームを取得できませんでした", true); spin(false); }
       }).catch(function (e) {
         if (!T || T !== me || (e && e.name === "AbortError")) return;
         useIframe();
