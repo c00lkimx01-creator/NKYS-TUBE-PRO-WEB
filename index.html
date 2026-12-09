@@ -2722,8 +2722,9 @@ function nkMountExtras(box, ui, vp, opt) {
     ccWrap.hidden = !isVideo;
     if (isVideo)
         ccBtn.classList.add("nocc");
-    if (isVideo && opt && opt.v) {
-        nivGet("/api/v1/captions/" + encodeURIComponent(opt.v), null, 7000).then(function (d) {
+    var capId = isVideo && opt && opt.v ? vidOf(opt.v) : "";
+    if (capId) {
+        nivGet("/api/v1/captions/" + encodeURIComponent(capId), null, 7000).then(function (d) {
             var list = (Array.isArray(d) ? d : (d && d.captions)) || [];
             tracks = list.filter(function (c) { return c && (c.url || c.src); }).map(function (c) { return ({
                 label: c.label || c.languageCode || c.language_code || "字幕",
@@ -4102,6 +4103,8 @@ function cfRewrite(u) {
     if (!LEGACY_API_HOSTS.some(function (h) { return host === h || host.endsWith("." + h); }))
         return u;
     var p = x.pathname;
+    /* 旧アダプタの単数形（/video/・/channel/）は Worker の複数形ルートへ */
+    p = p.replace(/^\/api\/v1\/(video|channel)\//, function (_, k) { return "/api/v1/" + k + "s/"; });
     var sub = /^\/api\/v1\/channels\/([^/]+)\/(videos|shorts|playlists|streams|live)$/.exec(p);
     if (sub)
         p = "/api/v1/channels/" + sub[1] + "?tab=" + sub[2];
