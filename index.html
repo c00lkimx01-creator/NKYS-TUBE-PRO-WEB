@@ -2335,7 +2335,7 @@ body.is-watch #cpFab{top:72px !important;bottom:auto !important}
   <div class="row">既定の画質
     <select id="setQuality">
       <option value="auto">自動（最速）</option>
-      <option value="1080">1080p</option><option value="720">720p</option>
+      <option value="2160">2160p</option><option value="1440">1440p</option><option value="1080">1080p</option><option value="720">720p</option>
       <option value="480">480p</option><option value="360">360p</option>
     </select>
   </div>
@@ -7200,9 +7200,21 @@ function pageWatch(id, startAt) {
                         start = 0;
                         pref_1 = S.settings.quality;
                         if (pref_1 !== "auto") {
-                            i = streams.findIndex(function (s) { return s.label.startsWith(pref_1); });
-                            if (i >= 0)
-                                start = i;
+                            /* 希望の画質が無ければ一番近い画質（同距離なら高い方）を選ぶ */
+                            var want_1 = parseInt(pref_1, 10) || 0, best_1 = -1;
+                            streams.forEach(function (s, k) {
+                                if (s.live || s.lazy)
+                                    return;
+                                if (best_1 < 0) {
+                                    best_1 = k;
+                                    return;
+                                }
+                                var dk = Math.abs((s.h || 0) - want_1), db = Math.abs((streams[best_1].h || 0) - want_1);
+                                if (dk < db || (dk === db && (s.h || 0) > (streams[best_1].h || 0)))
+                                    best_1 = k;
+                            });
+                            if (best_1 >= 0)
+                                start = best_1;
                         }
                         else {
                             /* 自動: ライブは HLS、高画質モードなら映像+音声の最高画質、そうでなければ音声込みの最高画質 */
@@ -7426,7 +7438,7 @@ function mountPlayer(mode, opt) {
             if (!vp.isConnected || settled_1)
                 return;
             /* 同じ取得元の URL は同じ理由で拒否されやすいので、試すのは上位 4 候補まで */
-            if (step_1 >= Math.min(order_1.length, 4))
+            if (step_1 >= order_1.length)
                 return fallbackEmbed_1();
             var i = order_1[step_1++];
             if (sel_1)
@@ -7866,6 +7878,28 @@ function cobaltStreams(id, streams) {
     }); });
     return entries.concat(streams);
 }
+/* YouTube itag → 高さ（ラベルが無い形式でも画質を判定するため） */
+var ITAG_H = { 5: 240, 6: 270, 13: 144, 17: 144, 18: 360, 22: 720, 34: 360, 35: 480, 36: 240, 37: 1080, 43: 360, 44: 480, 45: 720, 46: 1080, 83: 360, 84: 720, 85: 1080, 91: 144, 92: 240, 93: 360, 94: 480, 95: 720, 96: 1080, 133: 240, 134: 360, 135: 480, 136: 720, 137: 1080, 138: 2160, 160: 144, 242: 240, 243: 360, 244: 480, 247: 720, 248: 1080, 264: 1440, 266: 2160, 271: 1440, 272: 2160, 278: 144, 298: 720, 299: 1080, 302: 720, 303: 1080, 304: 1440, 305: 2160, 308: 1440, 313: 2160, 315: 2160, 330: 144, 331: 240, 332: 360, 333: 480, 334: 720, 335: 1080, 336: 1440, 337: 2160, 398: 720, 399: 1080, 400: 1440, 401: 2160 };
+var NAMED_H = { hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
+/* 形式の高さ（px）を取り出す。height → ラベル（1080p / 1920x1080 / hd1080 など）→ itag の順 */
+function hOf(f) {
+    if (!f)
+        return 0;
+    var n = Number(f.height);
+    if (n > 0)
+        return n;
+    var names = [f.qualityLabel, f.quality, f.label, f.resolution];
+    for (var i = 0; i < names.length; i++) {
+        var s = String(names[i] || "");
+        var m = /(\d{3,4})\s*p/i.exec(s) || /\d{3,4}\s*x\s*(\d{3,4})/i.exec(s);
+        if (m)
+            return +m[1];
+        if (Object.prototype.hasOwnProperty.call(NAMED_H, s))
+            return NAMED_H[s];
+    }
+    var it = ITAG_H[parseInt(f.itag || f.id, 10)];
+    return it || 0;
+}
 function pickStreams(v) {
     var out = [];
     /* NKDLP の URL は取得時の IP に固定される（ip= パラメータ）。プロキシを経由しても通らないので直接読み込む */
@@ -7873,7 +7907,8 @@ function pickStreams(v) {
     (v.formatStreams || []).forEach(function (f) {
         if (!f.url)
             return;
-        out.push({ url: abs(f.url), label: (f.qualityLabel || f.quality || "auto") + " (音声込)", h: parseInt(f.qualityLabel) || 0, adaptive: false, direct: direct });
+        var mh = hOf(f);
+        out.push({ url: abs(f.url), label: (mh ? mh + "p" : (f.qualityLabel || f.quality || "auto")) + " (音声込)", h: mh, adaptive: false, direct: direct });
     });
     /* 映像のみの mp4/webm は、音声トラック（mp4 優先・高ビットレート）と組にして同時に再生する。音声が無ければ一覧に出さない */
     var fmts = (v.adaptiveFormats || []).filter(function (f) { return f && f.url; });
@@ -7889,12 +7924,12 @@ function pickStreams(v) {
     var audio = audioPool[0];
     if (audio) {
         var seen = {};
-        var vids = fmts.filter(function (f) { return /^video\//.test(f.type || "") && parseInt(f.qualityLabel, 10) > 0; });
+        var vids = fmts.filter(function (f) { return /^video\//.test(f.type || "") && hOf(f) > 0; });
         /* 同じ高さの候補は互換性の高い順に: H.264(avc1) > VP9 > AV1 */
         var vRank = function (f) { var t = f.type || ""; return /avc1|h264/i.test(t) ? 0 : /vp0?9/i.test(t) ? 1 : /av01/i.test(t) ? 2 : 3; };
         vids.sort(function (a, b) { return vRank(a) - vRank(b); });
         vids.forEach(function (f) {
-            var h = parseInt(f.qualityLabel, 10) || 0;
+            var h = hOf(f);
             if (seen[h])
                 return;
             seen[h] = true;
@@ -10635,7 +10670,7 @@ function pageSettings() {
             "</div>" +
             '<div class="setCard"><h2>再生</h2>' +
             row("自動再生", "動画ページを開いたら自動で再生します", sw("stAutoplay", !!st.autoplay)) +
-            row("既定の画質", "自動は最も速く再生できる画質を選びます", '<select id="stQuality">' + ["auto", "1080", "720", "480", "360"].map(function (v) {
+            row("既定の画質", "自動は最も速く再生できる画質を選びます", '<select id="stQuality">' + ["auto", "2160", "1440", "1080", "720", "480", "360"].map(function (v) {
                 return '<option value="' + v + '"' + (st.quality === v ? " selected" : "") + ">" +
                     (v === "auto" ? "自動（最速）" : v + "p") + "</option>";
             }).join("") + "</select>") +
