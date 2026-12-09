@@ -4100,6 +4100,9 @@ function cfRewrite(u) {
     if (!LEGACY_API_HOSTS.some(function (h) { return host === h || host.endsWith("." + h); }))
         return u;
     var p = x.pathname;
+    var sub = /^\/api\/v1\/channels\/([^/]+)\/(videos|shorts|playlists|streams|live)$/.exec(p);
+    if (sub)
+        p = "/api/v1/channels/" + sub[1] + "?tab=" + sub[2];
     var m = /^\/streams\/(.+)$/.exec(p);
     if (m)
         p = "/api/v1/videos/" + m[1];
@@ -4108,6 +4111,9 @@ function cfRewrite(u) {
     return WORKER_API + qsPath(p + x.search);
 }
 function apiFetch(u, options, timeout) {
+    /* Worker に無い候補取得は通信せず空で返す（404 のエラーを出さないため） */
+    if (/suggestions/.test(String(u)))
+        return Promise.resolve(new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } }));
     return NKYSCors.fetch(cfRewrite(u), options, {
         enabled: !!USE_PROXY,
         relay: S.settings.corsRelay === undefined ? NKYSCors.defaultRelay : S.settings.corsRelay,
