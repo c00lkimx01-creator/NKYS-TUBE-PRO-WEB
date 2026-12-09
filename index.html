@@ -3685,7 +3685,7 @@ var LS = {
     catch (_) { } },
 };
 var S = {
-    settings: Object.assign({ proxy: false, adaptive: false, autoplay: true, quality: "auto", theme: "dark", playerMode: "stream", saveSearches: true, saveHistory: true, region: "JP", loop: false, mute: false, streamApi: "nkdlp", infoApi: "invidious" }, LS.get("settings", {})),
+    settings: Object.assign({ proxy: false, adaptive: false, autoplay: true, quality: "auto", theme: "dark", playerMode: "stream", saveSearches: true, saveHistory: true, region: "JP", loop: false, mute: false, streamApi: "nkdlp", infoApi: "worker" }, LS.get("settings", {})),
     subs: LS.get("subs", []),
     history: LS.get("history", []),
     searches: LS.get("searches", []),
@@ -3705,6 +3705,8 @@ if (S.settings.nkdlpMigrated !== 2) {
     S.settings.nkdlpMigrated = 2;
     saveSettings();
 }
+/* 情報取得 API は Cloudflare Worker に固定 */
+S.settings.infoApi = "worker";
 if (["nkdlp", "piped", "invidious"].indexOf(S.settings.streamApi) < 0) {
     S.settings.streamApi = "nkdlp";
     saveSettings();
@@ -4218,23 +4220,64 @@ function rememberVideo(v) {
     if (previewVideos.size > 180)
         previewVideos.delete(previewVideos.keys().next().value);
 }
+/* コメントの応答形を描画が使う形（author / content / publishedText / likeCount 等）に揃える */
+function normComments(d) {
+    var arr = Array.isArray(d) ? d : (d && Array.isArray(d.comments) ? d.comments : null);
+    if (!arr)
+        return null;
+    var pick = function (o, ks) {
+        for (var i = 0; i < ks.length; i++) {
+            var v = o[ks[i]];
+            if (v !== undefined && v !== null && v !== "")
+                return v;
+        }
+        return undefined;
+    };
+    var list = arr.map(function (c) {
+        if (!c || typeof c !== "object")
+            return null;
+        var au = c.author;
+        var author = au && typeof au === "object" ? (au.name || au.author || "") : pick(c, ["author", "authorName", "name"]);
+        var content = pick(c, ["content", "contentText", "commentText", "text", "message"]);
+        if (content && typeof content === "object")
+            content = content.text || content.simpleText || "";
+        var thumbs = c.authorThumbnails || c.authorThumbnail || c.thumbnail || [];
+        if (typeof thumbs === "string")
+            thumbs = [{ url: thumbs }];
+        if (!Array.isArray(thumbs))
+            thumbs = [];
+        return {
+            author: String(author || ""),
+            authorId: String(c.authorId || c.channelId || ""),
+            authorThumbnails: thumbs,
+            content: String(content || ""),
+            publishedText: String(pick(c, ["publishedText", "published", "commentedTime", "time"]) || ""),
+            likeCount: Number(pick(c, ["likeCount", "likes", "votes"])) || 0,
+            isPinned: !!(c.isPinned || c.pinned),
+            creatorHeart: !!(c.creatorHeart || c.hearted),
+            replies: c.replies,
+        };
+    }).filter(function (c) { return c && c.content; });
+    return {
+        commentCount: Number(d && d.commentCount) || list.length,
+        comments: list,
+        continuation: d && d.continuation,
+    };
+}
 function getCommentsFast(id) {
     if (commentJobs.has(id))
         return commentJobs.get(id);
-    var pipedComments = function () { return pipedGet("/comments/" + encodeURIComponent(id)).then(function (d) { return ({
-        commentCount: d.commentCount,
-        comments: (d.comments || []).map(function (c) { return ({ author: c.author, authorId: pipedChannelId(c.commentorUrl), authorThumbnails: c.thumbnail ? [{ url: c.thumbnail }] : [], content: c.commentText || "", publishedText: c.commentedTime || "", likeCount: c.likeCount || 0 }); })
-    }); }); };
-    var sources = [function () { return siaComments(id); }, function () { return wkComments(id); },
-        function () { return api("comments", "/api/v1/comments/" + id + "?sort_by=top"); },
-        function () { return nivComments(id); }];
-    if (S.__infoPipedFirst)
-        sources.unshift(pipedComments);
+    /* コメントは Cloudflare Worker のみ。sort_by 非対応の Worker に備えて 2 形式を並行して試す */
+    var sources = [
+        function () { return api("comments", "/api/v1/comments/" + encodeURIComponent(id) + "?sort_by=top"); },
+        function () { return api("comments", "/api/v1/comments/" + encodeURIComponent(id)); },
+    ];
     var promise = Promise.any(sources.map(function (fn) { return fn().then(function (v) {
-        if (!v || !Array.isArray(v.comments))
+        var n = normComments(v);
+        if (!n || !n.comments.length)
             throw new Error("No comments");
-        return v;
-    }); })).catch(function () { return S.__infoPipedFirst ? Promise.reject(new Error("no comments")) : pipedComments(); });
+        return n;
+    }); })).catch(function () { throw new Error("コメントを取得できませんでした"); });
     commentJobs.set(id, promise);
     promise.catch(function () { return commentJobs.delete(id); });
     if (commentJobs.size > 40)
@@ -7375,10 +7418,10 @@ function mountPlayer(mode, opt) {
         attempt_1();
     }
     else if (opt.v) {
-        box.insertAdjacentHTML("beforeend", '<div class="empty nk-nostream" style="position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;align-content:center;gap:12px;color:#fff">ストリームを取得できませんでした' + nkEsc(nkReason(opt.id)) + '<button type="button" class="pill" data-nk-embed>再試行</button></div>');
+        box.insertAdjacentHTML("beforeend", '<div class="empty nk-nostream" style="position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;align-content:center;gap:12px;color:#fff">ストリームを取得できませんでした' + nkEsc(nkReason(opt.id)) + '<button type="button" class="pill" data-nk-embed>再読み込みして再試行</button></div>');
         var eb = box.querySelector("[data-nk-embed]");
         if (eb)
-            eb.onclick = function () { return window.__nkysSetMode && window.__nkysSetMode("stream"); };
+            eb.onclick = function () { cache.clear(); inflight.clear(); location.reload(); };
     }
     vp.addEventListener("ended", function () {
         if (S.settings.loop) {
@@ -7936,74 +7979,7 @@ function commentGhostScreen(n) {
 }
 /* コメント: siatube → Invidious → Piped の順で取得 */
 function getComments(id, signal) {
-    return __awaiter(this, void 0, void 0, function () {
-        var s, _16, w, _17, d_2, _18, n, _19, d;
-        return __generator(this, function (_a) {
-            switch (_a.label) {
-                case 0:
-                    _a.trys.push([0, 2, , 3]);
-                    return [4 /*yield*/, siaComments(id, signal)];
-                case 1:
-                    s = _a.sent();
-                    if (s && s.comments.length)
-                        return [2 /*return*/, s];
-                    return [3 /*break*/, 3];
-                case 2:
-                    _16 = _a.sent();
-                    return [3 /*break*/, 3];
-                case 3:
-                    _a.trys.push([3, 5, , 6]);
-                    return [4 /*yield*/, wkComments(id, signal)];
-                case 4:
-                    w = _a.sent();
-                    if (w && w.comments.length)
-                        return [2 /*return*/, w];
-                    return [3 /*break*/, 6];
-                case 5:
-                    _17 = _a.sent();
-                    return [3 /*break*/, 6];
-                case 6:
-                    _a.trys.push([6, 8, , 9]);
-                    return [4 /*yield*/, api("comments", "/api/v1/comments/" + id + "?sort_by=top", { signal: signal })];
-                case 7:
-                    d_2 = _a.sent();
-                    if (d_2 && (d_2.comments || []).length)
-                        return [2 /*return*/, d_2];
-                    return [3 /*break*/, 9];
-                case 8:
-                    _18 = _a.sent();
-                    return [3 /*break*/, 9];
-                case 9:
-                    _a.trys.push([9, 11, , 12]);
-                    return [4 /*yield*/, nivComments(id, signal)];
-                case 10:
-                    n = _a.sent();
-                    if (n && n.comments.length)
-                        return [2 /*return*/, n];
-                    return [3 /*break*/, 12];
-                case 11:
-                    _19 = _a.sent();
-                    return [3 /*break*/, 12];
-                case 12: return [4 /*yield*/, pipedGet("/comments/" + encodeURIComponent(id), signal)];
-                case 13:
-                    d = _a.sent();
-                    return [2 /*return*/, {
-                            commentCount: d.commentCount,
-                            comments: (d.comments || []).map(function (c) { return ({
-                                author: c.author,
-                                authorId: pipedChannelId(c.commentorUrl),
-                                authorThumbnails: c.thumbnail ? [{ url: c.thumbnail }] : [],
-                                content: c.commentText || "",
-                                publishedText: c.commentedTime || "",
-                                likeCount: c.likeCount > 0 ? c.likeCount : 0,
-                                isPinned: !!c.pinned,
-                                creatorHeart: !!c.hearted,
-                                replies: c.replyCount > 0 ? { replyCount: c.replyCount } : undefined,
-                            }); }),
-                        }];
-            }
-        });
-    });
+    return getCommentsFast(id);
 }
 function loadComments(id, pending) {
     return __awaiter(this, void 0, void 0, function () {
@@ -11793,9 +11769,7 @@ document.addEventListener("scroll", function () {
         '<div class="cp-card">' +
         '<div class="cp-cardlabel">情報取得 API</div>' +
         '<div class="cp-selectwrap"><select id="cpInfoApi">' +
-        '<option value="invidious">Invidious API</option>' +
-        '<option value="piped">Piped API</option>' +
-        '<option value="worker">Worker API</option>' +
+        '<option value="worker">Worker API（既定）</option>' +
         '</select></div>' +
         '</div>' +
         '</div>' +
@@ -11856,7 +11830,7 @@ document.addEventListener("scroll", function () {
         panel.querySelectorAll('input[name="cpMode"]').forEach(function (r) { r.checked = r.value === cur; });
         panel.querySelectorAll(".cp-radio").forEach(function (l) { return l.classList.toggle("on", l.querySelector("input").checked); });
         $("#cpStreamApi").value = S.settings.streamApi || "nkdlp";
-        $("#cpInfoApi").value = S.settings.infoApi || "invidious";
+        $("#cpInfoApi").value = "worker";
         syncQuality();
     };
     var closeTimer;
