@@ -53,8 +53,6 @@ document.documentElement.dataset.theme=t;}catch(e){document.documentElement.data
 <link rel="dns-prefetch" href="https://api.piped.private.coffee" />
 <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
 <link rel="dns-prefetch" href="https://i.ytimg.com" />
-<link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
-<link rel="dns-prefetch" href="https://www.youtube-nocookie.com" />
 <link rel="preconnect" href="https://yt.omada.cafe" crossorigin />
 <link rel="preconnect" href="https://nkdlp-api.hayabo1123.workers.dev" crossorigin />
 <link rel="dns-prefetch" href="https://yt.omada.cafe" />
@@ -2051,6 +2049,25 @@ body.is-watch main,body.is-watch main.mini{margin-left:0 !important}
 #playerWrap.nk-mini:not(:hover) .yt-prog{height:3px}
 @media (max-width:840px){ #nkMiniCard{width:min(300px,calc(100vw - 24px));right:12px;bottom:12px} }
 </style>
+<style id="nk-glass">
+/* ---- Glass UI: 半透明のガラス面 + ぼかし（操作性はそのまま、面の見た目だけ変更） ---- */
+:root{
+  --glass-line:rgba(255,255,255,.10);
+  --glass-blur:blur(18px) saturate(160%);
+}
+body{background:radial-gradient(1100px 620px at 8% -14%,rgba(62,166,255,.10),transparent 60%),radial-gradient(900px 560px at 108% -10%,rgba(255,0,51,.07),transparent 55%),var(--bg)}
+header{background:rgba(15,15,15,.55);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--glass-line)}
+#side{background:rgba(15,15,15,.42);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.pill{background:rgba(255,255,255,.08);border:1px solid var(--glass-line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pill:hover{background:rgba(255,255,255,.14)}
+.pill.on{background:var(--chip-on)}
+header input[type="text"],header input[type="search"],#chSearch,#q{background:rgba(255,255,255,.07);border:1px solid var(--glass-line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+dialog{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+#cpPanel{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.yt-pop,.sh-menu{background:rgba(28,28,32,.72);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.yt-ctrl .yt-row{background:rgba(12,12,14,.42);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+.ytmp{background:rgba(20,20,22,.6) !important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-top:1px solid var(--glass-line) !important}
+</style>
 </head>
 <style id="nk-yt-theme">
 /* ===== NKYS Tube Pro: YouTube風テーマ（v2 上書き） ===== */
@@ -2322,9 +2339,8 @@ body.is-watch #cpFab{top:72px !important;bottom:auto !important}
       <option value="480">480p</option><option value="360">360p</option>
     </select>
   </div>
-  <div class="row"><label><input type="checkbox" id="setNocookieDefault" /> 再生ページを既定で Nocookie 埋め込みにする</label></div>
   <div class="row" style="font-size:12px;color:var(--fg-dim)">
-    ストリーム: <b style="color:var(--brand)">NKDLP API（nkdlp-api.hayabo1123.workers.dev）優先</b>（Invidious / Piped に自動フォールバック）／ 失敗時は Nocookie 埋め込みに自動フォールバック。
+    ストリーム: <b style="color:var(--brand)">NKDLP API（nkdlp-api.hayabo1123.workers.dev）優先</b>（Invidious / Piped に自動フォールバック）／ 失敗時は別の取得元を順に試します。
     メタ情報・検索・コメント・急上昇は Invidious インスタンスへ役割分担。
   </div>
   <div class="row" id="healthBox" style="font-size:12px;color:var(--fg-dim)"></div>
@@ -2453,8 +2469,8 @@ function nkReason(id) {
 function nkFallbackMsg(id) {
     var l = window.__nkdlpLast;
     if (l && l.ok && l.videoId === id)
-        return "ストリームは取得できましたが、映像の読み込みが拒否されました（取得元 URL の IP 制限の可能性）。Nocookie 再生に切り替えました";
-    return "ストリームを再生できなかったため Nocookie 再生に切り替えました" + nkReason(id);
+        return "ストリームは取得できましたが、映像の読み込みが拒否されました（取得元 URL の IP 制限の可能性）";
+    return "ストリームを再生できませんでした" + nkReason(id);
 }
 function nkQualityFallback(want) {
     var H = { hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
@@ -3634,30 +3650,19 @@ var INV_ALL = [
 ];
 /* 役割分担プール */
 var POOLS = {
-    stream: INV_STREAM,
-    video: INV_STREAM.concat(INV_ALL.filter(function (b) { return !INV_STREAM.includes(b); })),
-    search: INV_ALL,
-    trending: INV_ALL,
-    comments: INV_ALL,
-    channel: INV_ALL,
+    stream: [WORKER_API],
+    video: [WORKER_API],
+    search: [WORKER_API],
+    trending: [WORKER_API],
+    comments: [WORKER_API],
+    channel: [WORKER_API],
 };
 var FALLBACK_ALL = __spreadArray([], __read(new Set(Object.values(POOLS).flat())), false);
 /* API 選択（コントロールパネル）: 設定に合わせて各役割プールの優先順を並べ替える */
+/* API は Cloudflare Worker（quiet-salad）に統一。外部の Invidious / Piped / Siatube は使わない */
 function applyApiPrefs() {
-    var uniq = function (a) { return __spreadArray([], __read(new Set(a)), false); };
-    var sa = S.settings.streamApi || "invidious";
-    var ia = S.settings.infoApi || "invidious";
-    var restInv = INV_ALL.filter(function (b) { return b !== WORKER_API; });
-    POOLS.stream = INV_STREAM.slice();
-    if (ia === "worker") {
-        POOLS.video = uniq([OMADA].concat(restInv));
-        POOLS.search = POOLS.trending = POOLS.comments = POOLS.channel = restInv.slice();
-    }
-    else {
-        POOLS.video = uniq(INV_STREAM.concat(restInv));
-        POOLS.search = POOLS.trending = POOLS.comments = POOLS.channel = INV_ALL.slice();
-    }
-    S.__infoPipedFirst = ia === "piped";
+    POOLS.stream = POOLS.video = POOLS.search = POOLS.trending = POOLS.comments = POOLS.channel = [WORKER_API];
+    S.__infoPipedFirst = false;
 }
 /* siatube API（検索 / ショート） */
 var SIA = "https://siatube.com";
@@ -3685,7 +3690,7 @@ var S = {
     history: LS.get("history", []),
     searches: LS.get("searches", []),
     subsView: LS.get("subsView", "row"),
-    shortsPlayer: LS.get("shortsPlayer", "nocookie"),
+    shortsPlayer: "stream",
     liked: LS.get("liked", []),
     later: LS.get("later", []),
     playlists: LS.get("playlists", {}),
@@ -4076,8 +4081,34 @@ function jaParams(u) {
 }
 /* 動画・音声は直接再生。JSON API のみ CORS 中継の対象にする。 */
 var px = function (u) { return jaParams(u); };
+/* 外部 API のホスト（旧 Invidious / Piped / Siatube 系）。ここへの API 呼び出しは Worker に振り替える */
+var LEGACY_API_HOSTS = [
+    "api.piped.private.coffee", "pipedapi.ducks.party", "pipedapi.nosebs.ru", "pipedapi.adminforge.de",
+    "pipedapi.kavin.rocks", "pipedapi.reallyaweso.me", "inv.nadeko.net", "invidious.nerdvpn.de",
+    "iv.melmac.space", "invidious.f5.si", "yewtu.be", "invidious.jing.rocks", "invidious.materialio.us",
+    "invidious.privacyredirect.com", "invidious.perennialte.ch", "iv.duti.dev", "yt.omada.cafe",
+    "siatube.com", "siatubeapi.com", "ytapi-btpnydgm.manus.space", "invidousturb-ijmhw3yw.manus.space",
+];
+var CF_HOSTS = ["quiet-salad-6130.c00lkimx01.workers.dev", "nkdlp-api.hayabo1123.workers.dev"];
+/* 外部 API の URL を Cloudflare Worker の URL に変換する（Worker 側の形式は qsPath で揃える） */
+function cfRewrite(u) {
+    var x;
+    try { x = new URL(u, WORKER_API); } catch (e) { return u; }
+    var host = x.hostname.toLowerCase();
+    if (CF_HOSTS.indexOf(host) >= 0)
+        return u;
+    if (!LEGACY_API_HOSTS.some(function (h) { return host === h || host.endsWith("." + h); }))
+        return u;
+    var p = x.pathname;
+    var m = /^\/streams\/(.+)$/.exec(p);
+    if (m)
+        p = "/api/v1/videos/" + m[1];
+    else if (!/^\/api\//.test(p))
+        p = "/api/v1" + p;
+    return WORKER_API + qsPath(p + x.search);
+}
 function apiFetch(u, options, timeout) {
-    return NKYSCors.fetch(u, options, {
+    return NKYSCors.fetch(cfRewrite(u), options, {
         enabled: !!USE_PROXY,
         relay: S.settings.corsRelay === undefined ? NKYSCors.defaultRelay : S.settings.corsRelay,
         timeout: timeout || 7000
@@ -4470,8 +4501,12 @@ function nkdlpNormalize(d, id) {
     }
     return out;
 }
+/* 音楽・TV 用: 再生用ストリームの候補を返す（埋め込みは使わない） */
+window.__nkysGetStreams = function (id) {
+    return getVideo(id).then(function (v) { return cobaltStreams(id, pickStreams(v)); }).catch(function () { return []; });
+};
 /* 動画データ: yt.omada.cafe を主・Piped / Invidious を副として同時に取得し、
-   ストリームが取れたものを採用する。全部だめなら nocookie 埋め込みに委ねる。 */
+   ストリームが取れたものを採用する。全部だめなら取得失敗として表示する。 */
 function getVideo(id, signal) {
     var path = "/api/v1/videos/" + encodeURIComponent(id);
     var key = "video|" + id;
@@ -6943,7 +6978,7 @@ function pageWatch(id, startAt) {
                     known = previewVideos.get(id) || (S.history || []).find(function (h) { return vidOf(h) === id; }) ||
                         (S.later || []).find(function (h) { return vidOf(h) === id; }) || (S.liked || []).find(function (h) { return vidOf(h) === id; });
                     guessThumb = "https://i.ytimg.com/vi/" + encodeURIComponent(id) + "/hqdefault.jpg";
-                    mode0 = ["nocookie", "edu", "nocookie-ui", "nocookie-native"].includes(S.settings.playerMode) ? S.settings.playerMode : "stream";
+                    mode0 = "stream";
                     wrap = el("div", "watch");
                     wrap.innerHTML = "\n    <div>\n      <div class=\"nk-stage\"><div class=\"nk-glow\"><canvas id=\"nkGlow\" width=\"64\" height=\"36\"></canvas></div><div id=\"playerWrap\"></div><select id=\"qsel\" hidden></select></div>\n      <h1 id=\"vtitle\" class=\"".concat(known && known.title ? "" : "skel", "\" style=\"min-height:24px;margin:12px 0 0;border-radius:6px\">").concat(known && known.title ? esc(known.title) : "", "</h1>\n      <div class=\"owner\">\n        <div class=\"skel\" style=\"width:40px;height:40px;border-radius:50%\"></div>\n        <div style=\"flex:1\"><div class=\"skel\" style=\"height:14px;width:140px;margin-bottom:6px\"></div><div class=\"skel\" style=\"height:12px;width:90px\"></div></div>\n        <div class=\"actions\">\n          \n          <div class=\"player-more-wrap\">\n            <button class=\"pill player-more\" id=\"btnPlayerMore\" type=\"button\" aria-label=\"\u305D\u306E\u4ED6\u306E\u30D7\u30EC\u30A4\u30E4\u30FC\u64CD\u4F5C\" aria-expanded=\"false\" title=\"\u305D\u306E\u4ED6\">\u22EF</button>\n            <div class=\"player-more-menu\" id=\"playerMoreMenu\" role=\"menu\" hidden>\n              <button type=\"button\" role=\"menuitem\" data-player-action=\"share\">\u5171\u6709</button>\n              <button type=\"button\" role=\"menuitem\" data-player-action=\"theater\" aria-checked=\"false\">\u30B7\u30A2\u30BF\u30FC\u30E2\u30FC\u30C9</button>\n              <button type=\"button\" role=\"menuitem\" data-player-action=\"pip\">\u30DF\u30CB\u30D7\u30EC\u30FC\u30E4\u30FC</button>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div id=\"desc\"><div class=\"desc-top\"><b>\u6982\u8981</b><div class=\"desc-sources\"><span id=\"infoApiBadge\">\u60C5\u5831API: \u53D6\u5F97\u4E2D</span><span id=\"streamApiBadge\">\u30B9\u30C8\u30EA\u30FC\u30E0API: ").concat(mode0 === "edu" ? "YOUTUBE EDUCATION" : (mode0 === "nocookie" || mode0 === "nocookie-ui" || mode0 === "nocookie-native") ? "YOUTUBE NOCOOKIE" : "取得中", "</span></div></div><div class=\"desc-body\"></div></div>\n      <div class=\"sechead\" id=\"commentHead\"><span>\u30B3\u30E1\u30F3\u30C8</span></div>\n      <div id=\"comments\"><div class=\"spinner\"></div></div>\n    </div>\n    <aside id=\"side\"></aside>");
                     view().innerHTML = "";
@@ -7073,7 +7108,7 @@ function pageWatch(id, startAt) {
                     streams = cobaltStreams(id, pickStreams(v));
                     subbed = S.subs.some(function (s) { return s.id === v.authorId; });
                     $("#vtitle").outerHTML = "<h1 id=\"vtitle\">".concat(esc(v.title)).concat(isLive(v) ? '<span class="livechip">ライブ</span>' : "", "</h1>");
-                    $(".owner").innerHTML = "\n    <img class=\"author-av\" referrerpolicy=\"no-referrer\" src=\"".concat(esc(authorImg(v) || AVATARS.get(v.authorId || "") || NK_AVATAR), "\" alt=\"\">\n    <div>\n      <div class=\"oname\" id=\"goCh\">").concat(collabNameHtml(v.authorId, v.author), "</div>\n      <div class=\"osub\">").concat(v.subCount ? fmtNum(v.subCount) + "人の登録者" : (v.subCountText ? esc(v.subCountText) : ""), "</div>\n    </div>\n    <button class=\"pill ").concat(subbed ? "" : "solid", "\" id=\"btnSub\">").concat(subbed ? "登録済み" : "チャンネル登録", "</button>\n    <div class=\"actions\">\n      <div class=\"pillgroup\">\n        <button class=\"pill\" id=\"btnLike\"><svg viewBox=\"0 0 24 24\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg>").concat(fmtNum(v.likeCount || 0), "</button>\n        <div class=\"sep\"></div>\n        <button class=\"pill\"><svg viewBox=\"0 0 24 24\" style=\"transform:rotate(180deg)\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg></button>\n      </div>\n      <button class=\"pill\" id=\"btnShare\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z\"/></svg>\u5171\u6709</button><button class=\"pill\" id=\"btnSave\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z\"/></svg>\u4FDD\u5B58</button>\n      \n      <div class=\"player-more-wrap\">\n        <button class=\"pill player-more\" id=\"btnPlayerMore\" type=\"button\" aria-label=\"\u305D\u306E\u4ED6\u306E\u30D7\u30EC\u30A4\u30E4\u30FC\u64CD\u4F5C\" aria-expanded=\"false\" title=\"\u305D\u306E\u4ED6\">\u22EF</button>\n        <div class=\"player-more-menu\" id=\"playerMoreMenu\" role=\"menu\" hidden>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"later\">\u5F8C\u3067\u898B\u308B</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"share-time\">\u518D\u751F\u6642\u9593\u4ED8\u304D\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"theater\" aria-checked=\"false\">\u30B7\u30A2\u30BF\u30FC\u30E2\u30FC\u30C9</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"pip\">\u30DF\u30CB\u30D7\u30EC\u30FC\u30E4\u30FC</button>\n          <div class=\"pm-sep\"></div>\n          <div class=\"pm-label\">\u518D\u751F\u65B9\u6CD5</div>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-stream\">\u30B9\u30C8\u30EA\u30FC\u30E0\uFF08\u9AD8\u753B\u8CEA\u9078\u629E\u53EF\uFF09</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-nocookie\">Nocookie\uFF08\u72EC\u81EAUI\u30FB\u65E2\u5B9A\uFF09</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-nkui\">Nocookie\uFF08YouTube \u6A19\u6E96UI\uFF09</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-edu\">EDU \u518D\u751F\uFF08youtubeeducation\uFF09</button>\n        </div>\n      </div>\n    </div>");
+                    $(".owner").innerHTML = "\n    <img class=\"author-av\" referrerpolicy=\"no-referrer\" src=\"".concat(esc(authorImg(v) || AVATARS.get(v.authorId || "") || NK_AVATAR), "\" alt=\"\">\n    <div>\n      <div class=\"oname\" id=\"goCh\">").concat(collabNameHtml(v.authorId, v.author), "</div>\n      <div class=\"osub\">").concat(v.subCount ? fmtNum(v.subCount) + "人の登録者" : (v.subCountText ? esc(v.subCountText) : ""), "</div>\n    </div>\n    <button class=\"pill ").concat(subbed ? "" : "solid", "\" id=\"btnSub\">").concat(subbed ? "登録済み" : "チャンネル登録", "</button>\n    <div class=\"actions\">\n      <div class=\"pillgroup\">\n        <button class=\"pill\" id=\"btnLike\"><svg viewBox=\"0 0 24 24\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg>").concat(fmtNum(v.likeCount || 0), "</button>\n        <div class=\"sep\"></div>\n        <button class=\"pill\"><svg viewBox=\"0 0 24 24\" style=\"transform:rotate(180deg)\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg></button>\n      </div>\n      <button class=\"pill\" id=\"btnShare\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z\"/></svg>\u5171\u6709</button><button class=\"pill\" id=\"btnSave\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z\"/></svg>\u4FDD\u5B58</button>\n      \n      <div class=\"player-more-wrap\">\n        <button class=\"pill player-more\" id=\"btnPlayerMore\" type=\"button\" aria-label=\"\u305D\u306E\u4ED6\u306E\u30D7\u30EC\u30A4\u30E4\u30FC\u64CD\u4F5C\" aria-expanded=\"false\" title=\"\u305D\u306E\u4ED6\">\u22EF</button>\n        <div class=\"player-more-menu\" id=\"playerMoreMenu\" role=\"menu\" hidden>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"later\">\u5F8C\u3067\u898B\u308B</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"share-time\">\u518D\u751F\u6642\u9593\u4ED8\u304D\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"theater\" aria-checked=\"false\">\u30B7\u30A2\u30BF\u30FC\u30E2\u30FC\u30C9</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"pip\">\u30DF\u30CB\u30D7\u30EC\u30FC\u30E4\u30FC</button>\n          <div class=\"pm-sep\"></div>\n          <div class=\"pm-label\">\u518D\u751F\u65B9\u6CD5</div>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-stream\">\u30B9\u30C8\u30EA\u30FC\u30E0\uFF08\u9AD8\u753B\u8CEA\u9078\u629E\u53EF\uFF09</button>\n                                      </div>\n      </div>\n    </div>");
                     applyAuthorIcon($(".owner img.author-av"), v);
                     apiName = function (src) { return ({ nkdlp: "NKDLP API", omada: "INVIDIOUS", invidious: "INVIDIOUS", piped: "PIPED", worker: "WORKER", niv: "INVIDIOUS", siatube: "SIATUBE", yta: "YTAPI" })[src] || "不明"; };
                     streamSource = mode0 === "nocookie-ui" ? "YOUTUBE NOCOOKIE" : streams.some(function (s) { return s.lazy; }) ? "外部API" : streams.length ? apiName(v.__streamSource || v.__src) : (mode0 === "edu" ? "YOUTUBE EDUCATION" : "YOUTUBE NOCOOKIE");
@@ -7247,12 +7282,6 @@ function pageWatch(id, startAt) {
                                             openPip();
                                         if (item.dataset.playerAction === "mode-stream")
                                             window.__nkysSetMode && window.__nkysSetMode("stream");
-                                        if (item.dataset.playerAction === "mode-nocookie")
-                                            window.__nkysSetMode && window.__nkysSetMode("nocookie");
-                                        if (item.dataset.playerAction === "mode-nkui")
-                                            window.__nkysSetMode && window.__nkysSetMode("nocookie-native");
-                                        if (item.dataset.playerAction === "mode-edu")
-                                            window.__nkysSetMode && window.__nkysSetMode("edu");
                                         closePlayerMore();
                                         return [2 /*return*/];
                                 }
@@ -7274,234 +7303,13 @@ function pageWatch(id, startAt) {
         });
     });
 }
-/* EDU 再生: 外部の video_config.json から埋め込みパラメータを取得する */
-var EDU_CONFIG_URL = "https://raw.githubusercontent.com/siawaseok3/wakame/master/video_config.json";
-var EDU_FALLBACK_PARAMS = "?autoplay=1&mute=0&controls=1&start=0&playsinline=1&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&fs=1&cc_load_policy=0&enablejsapi=1&widgetid=1";
-var __eduParamsPromise = null;
-function eduParams() {
-    var _this = this;
-    if (!__eduParamsPromise) {
-        __eduParamsPromise = (function () { return __awaiter(_this, void 0, void 0, function () {
-            var r, j, raw, _14;
-            return __generator(this, function (_a) {
-                switch (_a.label) {
-                    case 0:
-                        _a.trys.push([0, 3, , 4]);
-                        return [4 /*yield*/, fetch(EDU_CONFIG_URL, { cache: "no-store" })];
-                    case 1:
-                        r = _a.sent();
-                        if (!r.ok)
-                            throw new Error("edu config");
-                        return [4 /*yield*/, r.json()];
-                    case 2:
-                        j = _a.sent();
-                        raw = String(j.params || "");
-                        if (!raw)
-                            throw new Error("empty");
-                        /* JSON 内は &amp; でエスケープされている場合があるため戻す */
-                        return [2 /*return*/, raw.replace(/&amp;/g, "&")];
-                    case 3:
-                        _14 = _a.sent();
-                        return [2 /*return*/, EDU_FALLBACK_PARAMS];
-                    case 4: return [2 /*return*/];
-                }
-            });
-        }); })();
-    }
-    return __eduParamsPromise;
-}
-/* パラメータ文字列に開始位置と autoplay を反映して EDU 埋め込み URL を作る */
-function eduEmbedUrl(id, params, start) {
-    var qs = String(params || "");
-    if (qs.charAt(0) === "?")
-        qs = qs.slice(1);
-    var sp = new URLSearchParams(qs);
-    sp.set("autoplay", S.settings.autoplay ? "1" : "0");
-    sp.set("start", String(Math.max(0, Math.round(start || 0))));
-    sp.set("enablejsapi", "1");
-    if (S.settings.loop) {
-        sp.set("loop", "1");
-        sp.set("playlist", String(id || ""));
-    }
-    return "https://youtubeeducation.com/embed/" + encodeURIComponent(id) + "?" + sp.toString();
-}
-/* プレーヤーの描画: mode = "stream"(独自プレーヤー) | "nocookie"(YouTube nocookie 埋め込み)
-   opt.poster だけの初期呼び出し（データ未取得時）にも対応 */
-/* YouTube 埋め込み(nocookie)を <video> と同じメソッド・イベントで操作するアダプター。
-   YouTube 側の操作UIは使わず、既存の操作バー・キー操作をそのまま重ねて使う。 */
-function nkEmbedMedia(frame) {
-    var ORIGIN = "https://www.youtube-nocookie.com";
-    var bus = new EventTarget();
-    var st = { time: 0, dur: 0, state: -1, vol: 100, muted: false, rate: 1, gotInfo: false, quality: "auto", levels: [] };
-    var send = function (obj) { try {
-        frame.contentWindow.postMessage(JSON.stringify(obj), ORIGIN);
-    }
-    catch (_) { } };
-    var cmd = function (func, args) { return send({ event: "command", func: func, args: args || [] }); };
-    var emit = function (t) { return bus.dispatchEvent(new Event(t)); };
-    var onMsg = function (e) {
-        if (!frame.isConnected) {
-            window.removeEventListener("message", onMsg);
-            return;
-        }
-        if (e.source !== frame.contentWindow || e.origin !== ORIGIN)
-            return;
-        var d;
-        try {
-            d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-        }
-        catch (_) {
-            return;
-        }
-        if (!d || d.event !== "infoDelivery" || !d.info)
-            return;
-        var i = d.info;
-        st.gotInfo = true;
-        if (typeof i.currentTime === "number") {
-            st.time = i.currentTime;
-            window.__nkysEmbedTime = st.time;
-        }
-        if (typeof i.duration === "number" && i.duration > 0 && i.duration !== st.dur) {
-            st.dur = i.duration;
-            emit("durationchange");
-        }
-        if (typeof i.volume === "number")
-            st.vol = i.volume;
-        if (typeof i.muted === "boolean")
-            st.muted = i.muted;
-        if (typeof i.playbackRate === "number")
-            st.rate = i.playbackRate;
-        if (Array.isArray(i.availableQualityLevels) && i.availableQualityLevels.length)
-            st.levels = i.availableQualityLevels.slice();
-        if (typeof i.playbackQuality === "string" && i.playbackQuality !== st.quality) {
-            st.quality = i.playbackQuality;
-            emit("qualitychange");
-        }
-        if (typeof i.playerState === "number" && i.playerState !== st.state) {
-            st.state = i.playerState;
-            emit(st.state === 1 ? "play" : st.state === 2 ? "pause" : st.state === 0 ? "ended" : "waiting");
-            if (st.state === 1)
-                emit("playing");
-        }
-        emit("timeupdate");
-    };
-    window.addEventListener("message", onMsg);
-    var listen = function () { send({ event: "listening", id: 1, channel: "widget" }); cmd("getAvailableQualityLevels"); };
-    frame.addEventListener("load", function () {
-        listen();
-        setTimeout(function () { if (!st.gotInfo)
-            listen(); }, 1200);
-    }, { once: true });
-    var media = {
-        get paused() { return !(st.state === 1 || st.state === 3); },
-        get currentTime() { return st.time; },
-        set currentTime(v) { st.time = Math.max(0, +v || 0); cmd("seekTo", [st.time, true]); emit("timeupdate"); },
-        get duration() { return st.dur; },
-        get buffered() { return { length: 0 }; },
-        get volume() { return st.vol / 100; },
-        set volume(v) {
-            var x = Math.min(1, Math.max(0, +v || 0));
-            st.vol = Math.round(x * 100);
-            cmd("setVolume", [st.vol]);
-            if (x > 0 && st.muted) {
-                st.muted = false;
-                cmd("unMute");
-            }
-            emit("volumechange");
-        },
-        get muted() { return st.muted; },
-        set muted(v) { st.muted = !!v; cmd(st.muted ? "mute" : "unMute"); emit("volumechange"); },
-        get quality() { return st.quality; },
-        set quality(v) { st.quality = String(v || "auto"); cmd("setPlaybackQuality", [st.quality]); emit("qualitychange"); },
-        get qualityLevels() { return st.levels.slice(); },
-        get playbackRate() { return st.rate; },
-        set playbackRate(v) { st.rate = +v || 1; cmd("setPlaybackRate", [st.rate]); emit("ratechange"); },
-        play: function () { cmd("playVideo"); return Promise.resolve(); },
-        pause: function () { cmd("pauseVideo"); },
-        addEventListener: function (t, fn, o) { bus.addEventListener(t, fn, o); },
-        removeEventListener: function (t, fn, o) { bus.removeEventListener(t, fn, o); },
-        dispatchEvent: function (e) { return bus.dispatchEvent(e); },
-    };
-    return media;
-}
+/* プレーヤーの描画: 再生は Stream のみ */
 function mountPlayer(mode, opt) {
     opt = opt || {};
     var box = $("#playerWrap");
     box.dataset.mode = mode;
     box.innerHTML = "";
     window.__nkysEmbedTime = 0;
-    if ((mode === "nocookie" || mode === "nocookie-ui") && opt.id) {
-        document.onkeydown = null;
-        var f = el("iframe");
-        f.id = "ytFrame";
-        f.allowFullscreen = true;
-        f.allow = "autoplay; encrypted-media; picture-in-picture";
-        f.referrerPolicy = "strict-origin-when-cross-origin";
-        /* YouTube 側の操作UI（バー・タイトル・キー操作）を無効化し、こちらの操作バーを重ねる */
-        f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(opt.id) +
-            "?autoplay=" + (S.settings.autoplay ? 1 : 0) +
-            "&controls=0&disablekb=1&fs=0&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&enablejsapi=1" +
-            (S.settings.loop ? "&loop=1&playlist=" + encodeURIComponent(opt.id) : "") +
-            (opt.start > 0 ? "&start=" + Math.round(opt.start) : "") +
-            "&origin=" + encodeURIComponent(location.origin);
-        f.dataset.vid = opt.id;
-        box.appendChild(f);
-        /* 埋め込みの上の透明な受け皿（クリックで再生 / 一時停止） */
-        var shield = el("div", "yt-shield");
-        box.appendChild(shield);
-        var media_1 = nkEmbedMedia(f);
-        shield.onclick = function () { return media_1.dispatchEvent(new Event("click")); };
-        media_1.addEventListener("ended", function () {
-            if (S.settings.loop) {
-                media_1.currentTime = 0;
-                media_1.play();
-                return;
-            }
-            if (playlistNext())
-                return;
-            var n = $("#side .rel-item");
-            if (S.settings.autoplay && n)
-                n.click();
-        });
-        nkYtControls(box, media_1, { embedQuality: true });
-        keyBindings(media_1);
-        return;
-    }
-    if (mode === "edu" && opt.id) {
-        document.onkeydown = null;
-        var f_1 = el("iframe");
-        f_1.id = "ytFrame";
-        f_1.allowFullscreen = true;
-        f_1.allow = "autoplay; encrypted-media; picture-in-picture";
-        f_1.referrerPolicy = "strict-origin-when-cross-origin";
-        f_1.dataset.vid = opt.id;
-        box.appendChild(f_1);
-        var vid_1 = opt.id, st_1 = opt.start;
-        eduParams().then(function (pp) {
-            if (!f_1.isConnected || box.dataset.mode !== "edu")
-                return;
-            f_1.src = eduEmbedUrl(vid_1, pp, st_1);
-            window.__nkTrackNocookie && window.__nkTrackNocookie(f_1, vid_1, opt.v);
-        });
-        return;
-    }
-    if (mode === "nocookie-native" && opt.id) {
-        document.onkeydown = null;
-        var f = el("iframe");
-        f.id = "ytFrame";
-        f.allowFullscreen = true;
-        f.allow = "autoplay; encrypted-media; picture-in-picture";
-        f.referrerPolicy = "strict-origin-when-cross-origin";
-        f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(opt.id) +
-            "?autoplay=" + (S.settings.autoplay ? 1 : 0) + "&rel=0&modestbranding=1&enablejsapi=1" +
-            (S.settings.loop ? "&loop=1&playlist=" + encodeURIComponent(opt.id) : "") +
-            (opt.start > 0 ? "&start=" + Math.round(opt.start) : "") +
-            "&origin=" + encodeURIComponent(location.origin);
-        f.dataset.vid = opt.id;
-        box.appendChild(f);
-        window.__nkTrackNocookie && window.__nkTrackNocookie(f, opt.id, opt.v);
-        return;
-    }
     var vp = el("video");
     vp.id = "vp";
     vp.controls = false;
@@ -7537,7 +7345,7 @@ function mountPlayer(mode, opt) {
             fellBack_1 = true;
             opt.autoFallbackTried = true;
             toast(nkFallbackMsg(opt.id));
-            window.__nkysSetMode && window.__nkysSetMode("nocookie", { temp: true });
+            mountPlayer("stream", { id: opt.id, v: opt.v, start: opt.start });
         };
         var attempt_1 = function () {
             if (!vp.isConnected || settled_1)
@@ -7560,17 +7368,11 @@ function mountPlayer(mode, opt) {
         };
         attempt_1();
     }
-    else if (opt.v && mode === "stream") {
-        toast("ストリームを取得できなかったため Nocookie 再生で表示します" + nkReason(opt.id));
-        /* __nkysSetMode は直後の wireModeToggle で登録されるので、一拍遅らせる */
-        setTimeout(function () { window.__nkysSetMode && window.__nkysSetMode("nocookie", { temp: true }); }, 0);
-        return;
-    }
     else if (opt.v) {
-        box.insertAdjacentHTML("beforeend", '<div class="empty nk-nostream" style="position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;align-content:center;gap:12px;color:#fff">ストリームを取得できませんでした' + nkEsc(nkReason(opt.id)) + '<button type="button" class="pill" data-nk-embed>埋め込みで再生</button></div>');
+        box.insertAdjacentHTML("beforeend", '<div class="empty nk-nostream" style="position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;align-content:center;gap:12px;color:#fff">ストリームを取得できませんでした' + nkEsc(nkReason(opt.id)) + '<button type="button" class="pill" data-nk-embed>再試行</button></div>');
         var eb = box.querySelector("[data-nk-embed]");
         if (eb)
-            eb.onclick = function () { return window.__nkysSetMode && window.__nkysSetMode("nocookie"); };
+            eb.onclick = function () { return window.__nkysSetMode && window.__nkysSetMode("stream"); };
     }
     vp.addEventListener("ended", function () {
         if (S.settings.loop) {
@@ -7625,19 +7427,7 @@ function wireModeToggle(id, v) {
                 saveSettings();
             }
         };
-        if (mode === "edu") {
-            remember("edu");
-            mountPlayer("edu", { id: id, v: v, start: curPlayTime() });
-        }
-        else if (mode === "nocookie-native") {
-            remember("nocookie-native");
-            mountPlayer("nocookie-native", { id: id, v: v, start: curPlayTime() });
-        }
-        else if (mode === "nocookie") {
-            remember("nocookie");
-            mountPlayer("nocookie", { id: id, v: v, start: curPlayTime() });
-        }
-        else {
+        {
             remember("stream");
             mountPlayer("stream", { id: id, v: v, streams: window.__nkysStreams, autoFallbackTried: false, start: curPlayTime() });
         }
@@ -9445,7 +9235,7 @@ var shortsMuted = true;
 var shortsSeen = new Set();
 /* ショートの再生方法を切り替える (nocookie: YouTube 埋め込み / stream: 直接再生) */
 function setShortsPlayer(mode) {
-    if (mode !== "nocookie" && mode !== "stream")
+    if (mode !== "stream")
         return;
     S.shortsPlayer = mode;
     LS.set("shortsPlayer", mode);
@@ -9992,7 +9782,6 @@ function shortItem(v) {
             '<button class="sh-mute" aria-label="音声">' + ICO.unmute + '</button>' +
             '<button class="sh-full" aria-label="全画面">' + ICO.fullscreen + '</button>' +
             '<div class="sh-modesw" role="group" aria-label="再生方法">' +
-            '<button data-m="nocookie"' + (S.shortsPlayer === "nocookie" ? ' class="on"' : "") + '>YouTube</button>' +
             '<button data-m="stream"' + (S.shortsPlayer === "stream" ? ' class="on"' : "") + '>ストリーム</button>' +
             "</div>" +
             '<div class="sh-overlay">' +
@@ -10229,7 +10018,6 @@ function shortItem(v) {
         var mode = S.shortsPlayer;
         m.innerHTML =
             '<div class="mt">再生方法</div>' +
-                '<div class="mi' + (mode === "nocookie" ? " on" : "") + '" data-m="nocookie">YouTube 埋め込み (nocookie)</div>' +
                 '<div class="mi' + (mode === "stream" ? " on" : "") + '" data-m="stream">ストリーム再生 (高速・広告なし)</div>' +
                 '<div class="mt">その他</div>' +
                 '<div class="mi" data-a="desc">概要を表示</div>' +
@@ -10258,46 +10046,9 @@ function shortItem(v) {
         setTimeout(function () { return document.addEventListener("click", function () { return m.remove(); }, { once: true }); }, 0);
     };
     /* --- 再生 --- */
-    s._mountNocookie = function () {
-        var f = el("iframe");
-        f.allow = "autoplay; encrypted-media; picture-in-picture";
-        f.referrerPolicy = "strict-origin-when-cross-origin";
-        f.setAttribute("allowfullscreen", "");
-        var embedUrl = v.__embedUrl || "";
-        try {
-            var parsed = new URL(embedUrl);
-            if (!/(^|\.)youtube-nocookie\.com$/.test(parsed.hostname))
-                throw new Error("invalid embed host");
-            parsed.searchParams.set("mute", shortsMuted ? "1" : "0");
-            parsed.searchParams.set("enablejsapi", "1");
-            parsed.searchParams.set("origin", location.origin);
-            embedUrl = parsed.toString();
-        }
-        catch (_) {
-            embedUrl = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) +
-                "?autoplay=1&mute=" + (shortsMuted ? 1 : 0) + "&controls=0&loop=1&playlist=" + encodeURIComponent(id) +
-                "&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=0&disablekb=1&showinfo=0&cc_load_policy=0" +
-                "&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
-        }
-        f.src = embedUrl;
-        stage.classList.add("embed");
-        f.id = "short-frame-" + (++ytFrameSeq);
-        stage.insertBefore(f, stage.querySelector(".sh-tapzone"));
-        playing = true;
-        ytApiReady().then(function () {
-            if (!f.isConnected)
-                return;
-            try {
-                s._ytPlayer = new window.YT.Player(f, {
-                    events: {
-                        onReady: function () { return s._syncMute(); },
-                        onStateChange: function (event) { playing = event.data === 1; },
-                    },
-                });
-            }
-            catch (_) { }
-        });
-        setTimeout(function () { return s._syncMute(); }, 1200);
+    /* 取得できなかった時の表示（埋め込みへは逃がさない） */
+    s._mountFail = function () {
+        stage.insertAdjacentHTML("beforeend", '<div class="empty" style="position:absolute;inset:0;display:grid;place-items:center;color:#fff">ストリームを取得できませんでした</div>');
     };
     s._mountStream = function () { return __awaiter(_this, void 0, void 0, function () {
         var vp, data, st, t, _33;
@@ -10331,12 +10082,12 @@ function shortItem(v) {
                         v.author = v.author || data.author;
                         v.authorId = v.authorId || data.authorId;
                     }
-                    vp.onerror = function () { vp.remove(); s._mountNocookie(); };
+                    vp.onerror = function () { vp.remove(); s._mountFail(); };
                     return [3 /*break*/, 4];
                 case 3:
                     _33 = _a.sent();
                     vp.remove();
-                    s._mountNocookie();
+                    s._mountFail();
                     return [3 /*break*/, 4];
                 case 4:
                     playing = true;
@@ -10554,10 +10305,7 @@ function shortItem(v) {
             s._watchProg();
             return;
         }
-        if (S.shortsPlayer === "stream")
-            s._mountStream();
-        else
-            s._mountNocookie();
+        s._mountStream();
         s._watchProg();
     };
     s._unmount = function () {
@@ -10884,12 +10632,10 @@ function pageSettings() {
                     (v === "auto" ? "自動（最速）" : v + "p") + "</option>";
             }).join("") + "</select>") +
             row("高画質モード", "映像と音声を別トラックで合成して高画質にします", sw("stAdaptive", !!st.adaptive)) +
-            row("再生ページを既定で Nocookie（独自UI）にする", "オフのときはストリーム再生になります", sw("stNocookie", st.playerMode === "nocookie")) +
             row("字幕の自動翻訳", "字幕をオンにしたとき、選んだ言語に自動で翻訳して表示します", '<select id="stCcTranslate">' + Object.keys(NK_CC_LANGS).map(function (v) {
                 return '<option value="' + v + '"' + ((st.ccTranslate || "") === v ? " selected" : "") + ">" + NK_CC_LANGS[v] + "</option>";
             }).join("") + "</select>") +
-            row("ショートの再生方法", "YouTube 埋め込みか直接ストリームを選べます", '<select id="stShorts"><option value="nocookie"' + (S.shortsPlayer === "nocookie" ? " selected" : "") +
-                '>YouTube</option><option value="stream"' + (S.shortsPlayer === "stream" ? " selected" : "") + ">ストリーム</option></select>") +
+            row("ショートの再生方法", "直接ストリームで再生します", '<select id="stShorts"><option value="stream"' + (S.shortsPlayer === "stream" ? " selected" : "") + ">ストリーム</option></select>") +
             "</div>" +
             '<div class="setCard"><h2>ストリーム API（外部）</h2>' +
             row("API の URL", "cobalt 互換 API の URL。空欄のときは使いません（例: 自分でホストしたインスタンス）", '<input type="text" id="stCobaltApi" class="setInput" placeholder="https://your-instance.example" value="' + esc(st.cobaltApi || "") + '" />') +
@@ -10925,7 +10671,6 @@ function pageSettings() {
     on("stAutoplay", function (e) { st.autoplay = e.target.checked; saveSettings(); $("#setAutoplay").checked = e.target.checked; });
     on("stQuality", function (e) { st.quality = e.target.value; saveSettings(); $("#setQuality").value = e.target.value; });
     on("stAdaptive", function (e) { st.adaptive = e.target.checked; saveSettings(); $("#setAdaptive").checked = e.target.checked; });
-    on("stNocookie", function (e) { st.playerMode = e.target.checked ? "nocookie" : "stream"; saveSettings(); $("#setNocookieDefault").checked = e.target.checked; });
     on("stShorts", function (e) { if (typeof setShortsPlayer === "function")
         setShortsPlayer(e.target.value);
     else {
@@ -11775,7 +11520,6 @@ var _legacySettingsDlg = function () {
     $("#setAdaptive").checked = S.settings.adaptive;
     $("#setAutoplay").checked = S.settings.autoplay;
     $("#setQuality").value = S.settings.quality;
-    $("#setNocookieDefault").checked = S.settings.playerMode === "nocookie";
     $("#healthBox").textContent = "計測済みインスタンス: " +
         Object.entries(S.health).sort(function (a, b) { return a[1].ms - b[1].ms; }).slice(0, 4)
             .map(function (_a) {
@@ -11788,7 +11532,6 @@ $("#setProxy").onchange = function (e) { S.settings.proxy = USE_PROXY = e.target
 $("#setAdaptive").onchange = function (e) { S.settings.adaptive = e.target.checked; saveSettings(); };
 $("#setAutoplay").onchange = function (e) { S.settings.autoplay = e.target.checked; saveSettings(); };
 $("#setQuality").onchange = function (e) { S.settings.quality = e.target.value; saveSettings(); };
-$("#setNocookieDefault").onchange = function (e) { S.settings.playerMode = e.target.checked ? "nocookie" : "stream"; saveSettings(); };
 /* 直接接続が最速のためプロキシは自動有効化しない（設定から手動で切替可能） */
 /* Personalized recommendations start with the visitor's own activity. */
 renderSubs();
@@ -11878,6 +11621,7 @@ render();
         }
     });
     function openMini(id, time, title) {
+        return false; /* Stream のみのため埋め込みミニプレーヤーは使わない */
         if (!id)
             return false;
         var box = mini.querySelector(".nkm-frame");
@@ -12029,9 +11773,6 @@ document.addEventListener("scroll", function () {
         '<div class="cp-card">' +
         '<div class="cp-cardlabel">埋め込み・再生モード</div>' +
         '<label class="cp-radio"><input type="radio" name="cpMode" value="stream"><span class="cp-rdot"></span><span class="cp-rtxt"><b>Stream (デフォルト)</b><small>標準のストリーミングプレイヤーで再生します。</small></span></label>' +
-        '<label class="cp-radio"><input type="radio" name="cpMode" value="nocookie"><span class="cp-rdot"></span><span class="cp-rtxt"><b>YouTube NoCookie</b><small>youtube-nocookie.com の埋め込みプレイヤーを使用します。</small></span></label>' +
-        '<label class="cp-radio"><input type="radio" name="cpMode" value="nocookie-ui"><span class="cp-rdot"></span><span class="cp-rtxt"><b>Nocookie + 独自UI</b><small>YouTube の操作を隠し、このサイトの再生UIを重ねます。</small></span></label>' +
-        '<label class="cp-radio"><input type="radio" name="cpMode" value="edu"><span class="cp-rdot"></span><span class="cp-rtxt"><b>YouTube Education</b><small>標準のYouTube Embedプレイヤーを使用します。</small></span></label>' +
         '</div>' +
         '</div>' +
         '<div class="cp-body" data-cp-pane="api" hidden>' +
