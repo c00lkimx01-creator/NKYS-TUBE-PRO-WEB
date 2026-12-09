@@ -4571,7 +4571,8 @@ function getVideo(id, signal) {
         return inflight.get(key);
     var p = (async function () {
         /* ストリームは NKDLP API を主力に、Invidious / Piped を副として並行取得する */
-        var nkP = nkdlpVideo(id, signal).catch(function () { return null; });
+        /* NKDLP は再生の主力。ページ遷移の中断信号に巻き込まれないよう signal は渡さない */
+        var nkP = nkdlpVideo(id).catch(function () { return null; });
         var pipedP = pipedGet("/streams/" + encodeURIComponent(id), signal)
             .then(function (d) { return pipedToInvidious(d, id); })
             .catch(function () { return null; });
@@ -4613,6 +4614,12 @@ function getVideo(id, signal) {
         });
         if (signal && signal.aborted)
             throw Object.assign(new Error("aborted"), { name: "AbortError" });
+        /* 再生できる候補が無ければ NKDLP をもう一度だけ試す（一時的な失敗の救済） */
+        if (!hasStreams(R.nk) && !hasStreams(R.inv) && !hasStreams(R.piped)) {
+            var retryNk = await nkdlpVideo(id).catch(function () { return null; });
+            if (hasStreams(retryNk))
+                R.nk = retryNk;
+        }
         var nk = R.nk, inv = R.inv, piped = R.piped, yta = R.yta, niv = R.niv, wkv = R.wkv;
         var sp0 = S.settings.streamApi || "nkdlp";
         var chain = sp0 === "piped" ? [piped, nk, inv] : sp0 === "invidious" ? [inv, nk, piped] : [nk, inv, piped];
@@ -4672,6 +4679,8 @@ function getVideo(id, signal) {
         }
         if (!v)
             throw new Error("video unavailable");
+        if (v && !v.authorId)
+            v.authorId = chanIdOf(v);
         cache.set(key, { v: v, at: Date.now() });
         rememberVideo(v);
         return v;
@@ -4684,6 +4693,18 @@ function prefetchVideo(id) {
     if (!id || !/^[\w-]{11}$/.test(id))
         return;
     getVideo(id).catch(function () { });
+}
+/* チャンネル ID（UC… または @ハンドル）を、動画メタのどの項目からでも取り出す */
+function chanIdOf(v) {
+    if (!v)
+        return "";
+    var c = v.authorId || v.channelId || v.ownerChannelId || v.uploaderId || "";
+    if (!c && v.authorUrl) {
+        var m = /\/channel\/([^/?#]+)/.exec(v.authorUrl) || /\/(@[^/?#]+)/.exec(v.authorUrl);
+        if (m)
+            c = m[1];
+    }
+    return String(c || "");
 }
 var hasStreams = function (v) { return !!(v && ((v.formatStreams && v.formatStreams.length) || (v.adaptiveFormats && v.adaptiveFormats.length) || v.hlsUrl)); };
 /* ---------------- images ---------------- */
@@ -7209,7 +7230,7 @@ function pageWatch(id, startAt) {
                         e.currentTarget.setAttribute("aria-expanded", String(opened));
                     };
                     nkEnhanceWatch(v);
-                    $("#goCh").onclick = function () { return v.authorId && go("/channel?c=" + v.authorId); };
+                    $("#goCh").onclick = function () { var cid = chanIdOf(v); if (cid) go("/channel?c=" + encodeURIComponent(cid)); };
                     $("#btnSub").onclick = function () {
                         var i = S.subs.findIndex(function (s) { return s.id === v.authorId; });
                         if (i >= 0)
@@ -9944,8 +9965,8 @@ function shortItem(v) {
         LS.set("subs", S.subs);
         renderSubs();
     };
-    s.querySelector(".sh-owner img").onclick = function (e) { e.stopPropagation(); v.authorId && go("/channel?c=" + v.authorId); };
-    s.querySelector(".sh-name").onclick = function (e) { e.stopPropagation(); v.authorId && go("/channel?c=" + v.authorId); };
+    s.querySelector(".sh-owner img").onclick = function (e) { e.stopPropagation(); var cid = chanIdOf(v); if (cid) go("/channel?c=" + encodeURIComponent(cid)); };
+    s.querySelector(".sh-name").onclick = function (e) { e.stopPropagation(); var cid = chanIdOf(v); if (cid) go("/channel?c=" + encodeURIComponent(cid)); };
     /* --- パネル (コメント / 概要) --- */
     function closePanel() { var old = stage.querySelector(".sh-panel"); if (old)
         old.remove(); }
