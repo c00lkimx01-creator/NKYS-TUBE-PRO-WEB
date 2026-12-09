@@ -2722,7 +2722,9 @@ function nkMountExtras(box, ui, vp, opt) {
     ccWrap.hidden = !isVideo;
     if (isVideo)
         ccBtn.classList.add("nocc");
-    var capId = isVideo && opt && opt.v ? vidOf(opt.v) : "";
+    /* 字幕は Worker に /api/v1/captions が無いため無効（有効化するには CAPTIONS_ENABLED を true に） */
+    var CAPTIONS_ENABLED = false;
+    var capId = CAPTIONS_ENABLED && isVideo && opt && opt.v ? vidOf(opt.v) : "";
     if (capId) {
         nivGet("/api/v1/captions/" + encodeURIComponent(capId), null, 7000).then(function (d) {
             var list = (Array.isArray(d) ? d : (d && d.captions)) || [];
