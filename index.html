@@ -62,6 +62,7 @@
 
 </script>
 <script src="/nkys-stream.js"></script>
+<script src="/nkys-channel.js"></script>
 <script>
 /* 古いブラウザ(IE11 / 旧Edge / 旧Chrome)向け: 不足機能があるときだけ補助スクリプトを同期読み込み  */
 (function(){
@@ -2125,10 +2126,11 @@ dialog{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);b
 .yt-ctrl .yt-row{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .ytmp{background:rgba(20,20,22,.6) !important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-top:1px solid var(--glass-line) !important}
 
-/* ===== 再生UI: ぼかし無しの完全透過 ===== */
-#playerWrap .yt-ctrl,#playerWrap .yt-row{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
-#playerWrap .yt-row{background:transparent !important;box-shadow:none !important}
-#playerWrap .yt-ctrl{background:linear-gradient(to top,rgba(0,0,0,.55) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%) !important}
+/* ===== 再生UI: 透過を保ち、ぼかしはコントロール帯の左右・下端まで全面にかける ===== */
+#playerWrap .yt-ctrl{left:0 !important;right:0 !important;bottom:0 !important;width:100%;margin:0;border-radius:0 !important;box-sizing:border-box;isolation:isolate;background:linear-gradient(to top,rgba(0,0,0,.58) 0%,rgba(0,0,0,.16) 64%,rgba(0,0,0,0) 100%) !important}
+#playerWrap .yt-ctrl::before{content:"";position:absolute;inset:0 -1px -1px;z-index:0;pointer-events:none;background:rgba(0,0,0,.035);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 48%);mask-image:linear-gradient(to bottom,transparent 0%,#000 48%);transition:opacity .2s}
+#playerWrap .yt-ctrl>*,#playerWrap .yt-row{position:relative;z-index:1;background:transparent !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+#playerWrap.nk-mini:not(:hover) .yt-ctrl::before{opacity:0}
 #playerWrap .yt-ctrl .yt-b,#playerWrap .yt-ctrl .yt-txt{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 
 /* ===== シネマティックライティング強化 ===== */
@@ -4943,7 +4945,8 @@ function fetchChannelAvatar(cid) {
                     return [4 /*yield*/, wkGet("/api/v1/channels/" + encodeURIComponent(cid), null, 9000)];
                 case 2:
                     d = _a.sent();
-                    url = pickAvatar(d && d.authorThumbnails) || abs((d && (d.authorThumbnail || d.avatar)) || "");
+                    var normalized = NKChannel.channel(d, cid);
+                    url = normalized ? pickAvatar(normalized.authorThumbnails) : "";
                     return [3 /*break*/, 4];
                 case 3:
                     _3 = _a.sent();
@@ -5661,29 +5664,9 @@ function wkChannel(cid, signal, tab, sort) {
         });
     });
 }
-function wkChannelVideos(d) {
-    var arr = rows(d);
-    return (Array.isArray(arr) ? arr : []).map(function (it) {
-        var id = it && (it.videoId || it.id);
-        if (!id || !/^[\w-]{11}$/.test(id))
-            return null;
-        if (it.type && /^(playlist|channel|mix)$/i.test(String(it.type)))
-            return null;
-        var th = ((Array.isArray(it.videoThumbnails) ? it.videoThumbnails : []).map(function (t) { return t && t.url; }).filter(Boolean)[0]) || it.thumbnail || "";
-        return {
-            videoId: id,
-            title: it.title || "",
-            author: it.author || (d && d.author) || "",
-            authorId: it.authorId || (d && d.authorId) || "",
-            authorThumbnails: it.authorThumbnails || (d && d.authorThumbnails) || [],
-            lengthSeconds: it.lengthSeconds || it.duration || 0,
-            viewCount: it.viewCount || it.views || 0,
-            published: it.published || 0,
-            publishedText: it.publishedText || it.uploadedDate || "",
-            isShort: (!!it.isShort || /short/i.test(String(it.type || ""))) && ((it.lengthSeconds || it.duration || 0) > 0 && (it.lengthSeconds || it.duration || 0) <= 180),
-            __thumb: th,
-        };
-    }).filter(Boolean);
+function wkChannelVideos(d, tab) {
+    /* Worker の videos / shorts / live と thumbnails / lengthText / viewCountText をそのまま正規化する */
+    return NKChannel.videos(d || {}, tab || "");
 }
 /* タブ指定でチャンネルの動画一覧を取得（失敗しても空配列で既存経路に任せる） */
 function wkChannelTab(cid, tab, sort, signal) {
@@ -5695,7 +5678,7 @@ function wkChannelTab(cid, tab, sort, signal) {
                     _b.trys.push([0, 2, , 3]);
                     _a = wkChannelVideos;
                     return [4 /*yield*/, wkChannel(cid, signal, tab, sort)];
-                case 1: return [2 /*return*/, _a.apply(void 0, [_b.sent()])];
+                case 1: return [2 /*return*/, _a.apply(void 0, [_b.sent(), tab])];
                 case 2:
                     _4 = _b.sent();
                     return [2 /*return*/, []];
@@ -5745,21 +5728,8 @@ function wkChannelPlaylists(cid, sort, signal) {
                     _6 = _a.sent();
                     return [2 /*return*/, []];
                 case 4:
-                    arr = (d && (d.contents || d.playlists || d.items)) || [];
-                    return [2 /*return*/, (Array.isArray(arr) ? arr : []).map(function (p) {
-                            var pid = p && (p.playlistId || p.id);
-                            if (!pid)
-                                return null;
-                            return {
-                                playlistId: pid,
-                                title: p.title || "再生リスト",
-                                videoCount: p.videoCount || 0,
-                                author: p.author || (d && d.author) || "",
-                                authorId: p.authorId || (d && d.authorId) || "",
-                                playlistThumbnail: p.thumbnail || "",
-                                videos: [],
-                            };
-                        }).filter(Boolean)];
+                    arr = NKChannel.list(d || {}, "playlists");
+                    return [2 /*return*/, arr.map(function (p) { return NKChannel.playlist(p, d || {}); }).filter(Boolean)];
             }
         });
     });
@@ -8331,7 +8301,7 @@ function fetchChannelLive(cid, signal) {
                         out.push(v);
                     };
                     addApi = function (d) { return (d && (d.videos || d.streams || d.items || d) || []).forEach(function (v) { return push(v, true); }); };
-                    return [4 /*yield*/, wkGet("/api/v1/channels/" + encodeURIComponent(cid) + "?tab=live", signal, 6000).then(function (d) { return wkChannelVideos(d).forEach(function (v) { return push(v, true); }); }).catch(function () { })];
+                    return [4 /*yield*/, wkGet("/api/v1/channels/" + encodeURIComponent(cid) + "?tab=live", signal, 6000).then(function (d) { return wkChannelVideos(d, "live").forEach(function (v) { return push(v, true); }); }).catch(function () { })];
                 case 1:
                     _a.sent();
                     if (out.length)
@@ -8368,19 +8338,19 @@ function fetchChannelLive(cid, signal) {
    Worker → Invidious → Piped の順に1ページ目を取得し、成功したソースの
    continuation / nextpage で続きを読み込む。sort: new|pop|old            */
 var INV_SORT = { new: "newest", pop: "popular", old: "oldest" };
-function chPickList(d) {
-    return rows(d);
+function chPickList(d, isShortTab) {
+    return NKChannel.list(d || {}, isShortTab ? "shorts" : "videos");
 }
 function chNormList(d, isShortTab) {
     var out = [];
-    chPickList(d).forEach(function (it) {
+    chPickList(d, isShortTab).forEach(function (it) {
         if (!it || typeof it !== "object")
             return;
         var v;
         if (it.url && !it.videoId && /watch|shorts/.test(it.url))
             v = normPipedVideo(it);
         else
-            v = (wkChannelVideos({ contents: [it] })[0]) || nivNormVideo(it);
+            v = NKChannel.video(it, d || {}, isShort ? "shorts" : "") || nivNormVideo(it);
         if (!v || !v.videoId)
             return;
         if (isShortTab) {
@@ -8474,7 +8444,7 @@ function makeChannelPager(cid, tab, sort) {
                                         case 1:
                                             d = _a.sent();
                                             list = chNormList(d, isShort);
-                                            return [2 /*return*/, { list: list, tok: list.length ? 1 : null }];
+                                            return [2 /*return*/, { list: list, tok: NKChannel.hasMore(d, tab, list.length) ? 1 : null }];
                                     }
                                 }); }); }],
                             ["inv", function () { return __awaiter(_this, void 0, void 0, function () { var d; return __generator(this, function (_a) {
@@ -8544,7 +8514,7 @@ function makeChannelPager(cid, tab, sort) {
                     case 2:
                         d = _a.sent();
                         list = chNormList(d, isShort);
-                        return [2 /*return*/, { list: list, tok: list.length ? Number(token) + 1 : null }];
+                        return [2 /*return*/, { list: list, tok: NKChannel.hasMore(d, tab, list.length) ? Number(token) + 1 : null }];
                     case 3:
                         e_17 = _a.sent();
                         if (isAbort(e_17))
@@ -8747,111 +8717,25 @@ function settleFast(ps, grace, hard) {
 }
 function fetchChannelData(cid, signal) {
     return __awaiter(this, void 0, void 0, function () {
-        var _a, inv, invVids, piped, sia, yta, wk, W, I, P, X, Y, ch, videos, seen, push, pushAll, e_19, u;
-        return __generator(this, function (_b) {
-            switch (_b.label) {
-                case 0: return [4 /*yield*/, settleFast([
-                        api("channel", "/api/v1/channels/" + cid, { signal: signal }),
-                        api("channel", "/api/v1/channels/" + cid + "/videos", { signal: signal }),
-                        pipedGet("/channel/" + encodeURIComponent(cid), signal),
-                        siaChannel(cid, signal),
-                        ytaChannel(cid, signal),
-                        /* Worker API: tab=videos を主、失敗時は tab=home にフォールバック */
-                        wkChannel(cid, signal, "videos", "latest").catch(function () { return wkChannel(cid, signal, "home", "latest"); }),
-                    ], 900, 7000)];
+        var d, ch, videos, u;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0: return [4 /*yield*/, wkChannel(cid, signal)];
                 case 1:
-                    _a = __read.apply(void 0, [_b.sent(), 6]), inv = _a[0], invVids = _a[1], piped = _a[2], sia = _a[3], yta = _a[4], wk = _a[5];
-                    W = wk.status === "fulfilled" ? wk.value : null;
-                    I = inv.status === "fulfilled" ? inv.value : null;
-                    P = piped.status === "fulfilled" ? piped.value : null;
-                    X = sia.status === "fulfilled" ? sia.value : null;
-                    Y = yta.status === "fulfilled" ? yta.value : null;
-                    if (!I && !P && !X && !Y && !W)
-                        throw new Error("channel not found");
-                    ch = {
-                        author: (Y && Y.name) || (X && X.title) || (I && I.author) || (P && P.name) || (W && (W.author || W.title)) || cid,
-                        authorId: cid,
-                        authorHandle: (I && I.authorHandle) || (W && (W.authorHandle || W.handle)) || "",
-                        subCount: (Y && Y.subCount) || (I && I.subCount) || (W && W.subCount) || (P && P.subscriberCount) || (X ? siaNum(X.videoCount) : 0),
-                        description: (Y && Y.description) || (X && X.description) || (I && I.description) || (P && P.description) || (W && W.description) || "",
-                        authorVerified: !!((Y && Y.verified) || (I && I.authorVerified) || (P && P.verified)),
-                        authorThumbnails: (function () {
-                            var c = [W && W.authorThumbnails, I && I.authorThumbnails,
-                                Y && Y.avatar && [{ url: Y.avatar }], X && X.avatar && [{ url: X.avatar }],
-                                P && P.avatarUrl && [{ url: P.avatarUrl }]];
-                            var hit = c.find(function (a) { return Array.isArray(a) && a.length; });
-                            return hit || [];
-                        })(),
-                        authorBanners: (function () {
-                            var c = [W && W.authorBanners, I && I.authorBanners,
-                                Y && Y.banner && [{ url: Y.banner }], X && X.banner && [{ url: X.banner }],
-                                P && P.bannerUrl && [{ url: P.bannerUrl }]];
-                            var hit = c.find(function (a) { return Array.isArray(a) && a.length; });
-                            return hit || [];
-                        })(),
-                    };
-                    videos = [];
-                    seen = new Set();
-                    push = function (v) {
-                        if (!v || typeof v !== "object")
-                            return;
-                        var id = vidOf(v);
-                        if (!id || seen.has(id))
-                            return;
-                        seen.add(id);
-                        v.videoId = id;
-                        videos.push(v);
-                    };
-                    pushAll = function (fn) { try {
-                        var a = fn();
-                        if (Array.isArray(a))
-                            a.forEach(push);
-                    }
-                    catch (_) { } };
-                    /* Worker を最優先で統合（自前APIなので最も安定） */
-                    pushAll(function () { return (W ? wkChannelVideos(W) : []); });
-                    pushAll(function () { return (Y && Array.isArray(Y.videos) ? Y.videos : []); });
-                    pushAll(function () { return (X ? siaChannelVideos(X) : []); });
-                    pushAll(function () {
-                        if (invVids.status !== "fulfilled")
-                            return [];
-                        var d = invVids.value;
-                        if (Array.isArray(d))
-                            return d;
-                        if (d && Array.isArray(d.videos))
-                            return d.videos;
-                        if (d && Array.isArray(d.contents))
-                            return wkChannelVideos(d);
-                        if (d && Array.isArray(d.latestVideos))
-                            return d.latestVideos;
-                        return [];
-                    });
-                    pushAll(function () { return (I && Array.isArray(I.latestVideos) ? I.latestVideos : []); });
-                    pushAll(function () { return (P && Array.isArray(P.relatedStreams) ? P.relatedStreams.map(normPipedVideo) : []); });
-                    if (!(!videos.length && !(signal && signal.aborted))) return [3 /*break*/, 5];
-                    _b.label = 2;
-                case 2:
-                    _b.trys.push([2, 4, , 5]);
-                    return [4 /*yield*/, makeChannelPager(cid, "videos", "new").next(signal)];
-                case 3:
-                    (_b.sent()).forEach(push);
-                    return [3 /*break*/, 5];
-                case 4:
-                    e_19 = _b.sent();
-                    if (isAbort(e_19))
-                        throw e_19;
-                    return [3 /*break*/, 5];
-                case 5:
-                    if (!ch.author && !videos.length)
-                        throw new Error("channel not found");
+                    d = _a.sent();
+                    ch = NKChannel.channel(d, cid);
+                    if (!ch || !ch.author)
+                        throw new Error("Worker API: channel not found");
+                    videos = wkChannelVideos(d, "videos");
                     if (ch.authorId && (ch.authorThumbnails || []).length) {
                         u = pickAvatar(ch.authorThumbnails);
                         if (u) {
+                            AVATARS.set(cid, u);
                             AVATARS.set(ch.authorId, u);
                             saveAvatars();
                         }
                     }
-                    return [2 /*return*/, { ch: ch, videos: videos, sia: X }];
+                    return [2 /*return*/, { ch: ch, videos: videos, sia: null }];
             }
         });
     });
@@ -8914,7 +8798,7 @@ function channelFeatured(videos, ch) {
 }
 function pageChannel(cid) {
     return __awaiter(this, void 0, void 0, function () {
-        var ch, allVideosSrc, siaData, data, e_20, subbed, avatar, banner, allVideos, channelVideosBySort, handle, chUrl, verifiedIcon, desc1, handleTxt, videoCountTxt, head, descEl, renderCollab, openCollabPicker, body, chQuery, matchQ, sortMode, sortVideos, sortBar, shortsBySort, chPagers, chIO, tabToken, liveCache, allSection, showTab, sInput, tmr_1, sClear;
+        var ch, allVideosSrc, siaData, data, e_20, subbed, avatar, banner, allVideos, channelVideosBySort, handle, chUrl, verifiedIcon, desc1, handleTxt, subscriberTxt, videoCountTxt, head, descEl, renderCollab, openCollabPicker, body, chQuery, matchQ, sortMode, sortVideos, sortBar, shortsBySort, chPagers, chIO, tabToken, liveCache, allSection, showTab, sInput, tmr_1, sClear;
         var _this = this;
         var _a;
         return __generator(this, function (_b) {
@@ -8952,13 +8836,14 @@ function pageChannel(cid) {
                     allVideos = allVideosSrc || [];
                     channelVideosBySort = new Map([["new", allVideos]]);
                     handle = ch.authorHandle || (ch.author ? "@" + String(ch.author).replace(/\s+/g, "") : "");
-                    chUrl = "youtube.com/channel/" + cid;
+                    chUrl = "youtube.com/channel/" + (ch.authorId || cid);
                     verifiedIcon = ch.authorVerified
                         ? '<svg viewBox="0 0 24 24"><path d="M12 1l2.6 2.2 3.4-.4 1 3.3 3 1.7-1 3.4 1 3.4-3 1.7-1 3.3-3.4-.4L12 23l-2.6-2.2-3.4.4-1-3.3-3-1.7 1-3.4-1-3.4 3-1.7 1-3.3 3.4.4z"/></svg>'
                         : "";
                     desc1 = (ch.description || "").split("\n").find(function (x) { return x.trim(); }) || "";
                     handleTxt = handle || "";
-                    videoCountTxt = allVideos.length ? fmtNum(allVideos.length) + "本の動画" : "";
+                    subscriberTxt = ch.subscriberText || (ch.subCount ? "チャンネル登録者数 " + fmtNum(ch.subCount) + "人" : "登録者数 非公開");
+                    videoCountTxt = ch.videoCountText || (allVideos.length ? fmtNum(allVideos.length) + "本の動画" : "");
                     view().innerHTML = "";
                     head = el("div", "chPage");
                     head.innerHTML =
@@ -8969,7 +8854,7 @@ function pageChannel(cid) {
                             '<div class="chName">' + esc(ch.author) + verifiedIcon + collabPlusHtml(cid) + '</div>' +
                             '<div class="chMetaRow">' +
                             (handleTxt ? '<span class="chHandle">' + esc(handleTxt) + '</span>' : '') +
-                            '<span>チャンネル登録者数 ' + fmtNum(ch.subCount) + '人</span>' +
+                            '<span>' + esc(subscriberTxt) + '</span>' +
                             (videoCountTxt ? '<span>' + videoCountTxt + '</span>' : '') +
                             '</div>' +
                             (desc1 ? '<div class="chDesc" id="chDesc">' + esc(desc1) + '<span class="chMore">...もっと見る</span></div>' : '') +
@@ -12584,7 +12469,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
   function cleanArtist(a) { return String(a).replace(/\s*-\s*Topic$/i, "").replace(/\s*(official|公式)\s*(channel|チャンネル)?$/i, "").trim(); }
   function songQuery(q) { return q + " official audio"; }
 
-  var P = { queue: [], idx: -1, playing: false, t: 0, d: 0, el: null, frame: null };
+  var P = { queue: [], idx: -1, playing: false, t: 0, d: 0, el: null, frame: null, volume: 100 };
   function ensurePlayer() {
     if (P.el) return P.el;
     var b = document.createElement("div");
@@ -12607,6 +12492,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     if (func === "pauseVideo") m.pause();
     else if (func === "playVideo") m.play().catch(function () {});
     else if (func === "seekTo") m.currentTime = (args && args[0]) || 0;
+    else if (func === "setVolume") { var volume = Math.max(0, Math.min(100, Number(args && args[0]) || 0)); m.volume = volume / 100; m.muted = volume === 0; }
   }
   function playQueue(list, i) {
     P.queue = list.slice(); P.idx = i; load();
@@ -12620,7 +12506,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     var b = ensurePlayer(); b.classList.add("on");
     var box = b.querySelector(".vid"); box.innerHTML = "";
     var v = document.createElement("video");
-    v.playsInline = true; v.preload = "auto"; v.autoplay = true;
+    v.playsInline = true; v.preload = "auto"; v.autoplay = true; v.volume = P.volume / 100; v.muted = P.volume === 0;
     v.setAttribute("referrerpolicy", "no-referrer");
     box.appendChild(v);
     P.media = v; P.tok = (P.tok || 0) + 1;
@@ -13466,48 +13352,64 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
   (function () {
     var st3 = document.createElement("style");
     st3.textContent = [
-      "body.nk-mplay{background:#030303}",
+      "body.nk-mplay{--ytm-bg:#030303;--ytm-text:#fff;--ytm-muted:rgba(255,255,255,.62);--ytm-line:rgba(255,255,255,.12);--ytm-accent:#ff4e45;background:var(--ytm-bg)}",
+      "body.nk-mplay header,body.nk-mplay #sidebar,body.nk-mplay #chips,body.nk-mplay #scrim{display:none!important}",
+      "body.nk-mplay main{margin:0!important;padding:0!important}body.nk-mplay #view{animation:none}",
       "body.nk-mplay .ytmp{display:none!important}",
-      ".ytmn{position:relative;min-height:100vh;color:#fff;font-family:Roboto,'Noto Sans JP',sans-serif;overflow:hidden;background:#030303}",
-      ".ytmn-bg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(60px) brightness(.35) saturate(1.4);transform:scale(1.2);z-index:0}",
-      ".ytmn-in{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:20px 32px 48px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:48px;min-height:100vh;box-sizing:border-box}",
-      ".ytmn-top{grid-column:1/-1;display:flex;align-items:center;gap:12px}",
-      ".ytmn button{font:inherit;color:#fff;background:none;border:0;cursor:pointer;border-radius:50%;display:grid;place-items:center}",
-      ".ytmn button:hover{background:#ffffff1a}",
-      ".ytmn button:focus-visible,.ytmn-q:focus-visible{outline:2px solid #fff;outline-offset:2px}",
+      ".ytmn{position:relative;min-height:100vh;min-height:100dvh;color:var(--ytm-text);font-family:Roboto,'Noto Sans JP',sans-serif;overflow:hidden;background:var(--ytm-bg)}",
+      ".ytmn-bg{position:fixed;inset:-100px;background-size:cover;background-position:center;filter:blur(76px) brightness(.42) saturate(1.55);transform:scale(1.18);z-index:0;pointer-events:none}",
+      ".ytmn-shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 30% 38%,transparent 0,rgba(0,0,0,.12) 45%,rgba(0,0,0,.52) 100%),linear-gradient(90deg,rgba(0,0,0,.08),rgba(0,0,0,.3))}",
+      ".ytmn-in{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:14px 40px 32px;display:grid;grid-template-columns:minmax(460px,1fr) minmax(330px,410px);gap:32px 56px;min-height:100vh;min-height:100dvh;box-sizing:border-box}",
+      ".ytmn-top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:52px}",
+      ".ytmn-brand{display:flex;align-items:center;gap:10px;min-width:0}",
+      ".ytmn button{font:inherit;color:var(--ytm-text);background:none;border:0;cursor:pointer;border-radius:50%;display:grid;place-items:center;transition:background-color .16s,transform .16s,opacity .16s}",
+      ".ytmn button:hover{background:rgba(255,255,255,.1)}.ytmn button:active{transform:scale(.92)}",
+      ".ytmn button:focus-visible,.ytmn-q:focus-visible{outline:2px solid var(--ytm-text);outline-offset:3px}",
+      ".ytmn button:disabled{opacity:.28;cursor:default}.ytmn button:disabled:hover{background:none}",
       ".ytmn svg{width:26px;height:26px;fill:currentColor}",
-      ".ytmn-top .bk{width:44px;height:44px}",
-      ".ytmn-top .lg{font-weight:700;font-size:18px}",
-      ".ytmn-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;min-width:0}",
-      ".ytmn-art{width:min(480px,80vw);aspect-ratio:1;border-radius:10px;overflow:hidden;background:#222;box-shadow:0 24px 60px #000a}",
-      ".ytmn-art img{width:100%;height:100%;object-fit:cover;transform:scale(1.35)}",
-      ".ytmn-meta{width:min(480px,80vw);text-align:center;min-width:0}",
-      ".ytmn-meta h1{margin:0;font-size:26px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".ytmn-meta p{margin:6px 0 0;color:#ffffffb3;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".ytmn-seek{width:min(480px,80vw)}",
-      ".ytmn-seek input{width:100%;accent-color:#fff;cursor:pointer}",
-      ".ytmn-seek .tm{display:flex;justify-content:space-between;color:#ffffffb3;font-size:13px;font-variant-numeric:tabular-nums}",
-      ".ytmn-ctl{display:flex;align-items:center;gap:18px}",
-      ".ytmn-ctl .sm{width:48px;height:48px}",
-      ".ytmn-ctl .sm.on{color:#ff4e45}",
-      ".ytmn-ctl .pp{width:72px;height:72px;background:#fff!important;color:#000}",
-      ".ytmn-ctl .pp svg{width:40px;height:40px}",
-      ".ytmn-ctl .nv svg{width:36px;height:36px}",
-      ".ytmn-ctl .nv{width:56px;height:56px}",
-      ".ytmn-vol{display:flex;align-items:center;gap:8px;color:#ffffffb3}",
-      ".ytmn-vol input{width:140px;accent-color:#fff}",
-      ".ytmn-side{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0000004d;border-radius:12px;padding:8px 0;max-height:calc(100vh - 110px);align-self:center}",
-      ".ytmn-side h2{margin:8px 20px 8px;font-size:15px;letter-spacing:.06em;color:#ffffffb3;font-weight:700}",
-      ".ytmn-list{overflow-y:auto;padding:0 8px}",
-      ".ytmn-q{display:grid!important;place-items:center stretch!important;justify-items:stretch!important;box-sizing:border-box;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px;border-radius:6px;cursor:pointer;width:100%;text-align:left;border-radius:6px!important}",
-      ".ytmn-q img{width:48px;height:48px;border-radius:4px;object-fit:cover}",
-      ".ytmn-q .t{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".ytmn-q .a{font-size:12px;color:#ffffffa0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}",
-      ".ytmn-q .d{font-size:12px;color:#ffffffa0}",
-      ".ytmn-q.cur{background:#ffffff1f!important}",
-      ".ytmn-q.cur .t{color:#ff4e45}",
-      ".ytmn-ghost{color:#ffffffa0;padding:20px;text-align:center}",
-      "@media (max-width:900px){.ytmn-in{grid-template-columns:1fr;gap:28px;padding:12px 16px 40px}.ytmn-side{max-height:none}.ytmn-art,.ytmn-meta,.ytmn-seek{width:min(420px,88vw)}.ytmn-ctl{gap:8px}}"
+      ".ytmn-top .bk{width:40px;height:40px;flex:none}",
+      ".ytmn-brandmark{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ytm-accent)}",
+      ".ytmn-brandmark svg{width:18px;height:18px;margin-left:2px}",
+      ".ytmn-top .lg{font-weight:500;font-size:20px;letter-spacing:-.04em;white-space:nowrap}.ytmn-top .lg b{font-weight:700}",
+      ".ytmn-now{color:var(--ytm-muted);font-size:12px;font-weight:700;letter-spacing:.12em}",
+      ".ytmn-main{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:16px;min-width:0;width:100%;max-width:540px;margin:0 auto}",
+      ".ytmn-art{width:min(100%,440px);aspect-ratio:1;align-self:center;overflow:hidden;border-radius:8px;background:#222;box-shadow:0 22px 64px rgba(0,0,0,.48)}",
+      ".ytmn-art img{width:100%;height:100%;object-fit:cover;transform:scale(1.34);transition:opacity .25s}",
+      ".ytmn-meta{width:100%;text-align:left;min-width:0}",
+      ".ytmn-meta h1{margin:0;font-size:clamp(20px,2vw,27px);line-height:1.3;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".ytmn-meta p{margin:5px 0 0;color:var(--ytm-muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".ytmn-acts{display:flex;gap:4px;justify-content:flex-start;position:relative;margin-left:-8px}",
+      ".ytmn-acts button{width:40px;height:40px;padding:0;border-radius:50%!important;background:transparent!important;font-size:0}",
+      ".ytmn-acts button:hover{background:rgba(255,255,255,.1)!important}.ytmn-acts svg{width:22px!important;height:22px!important}",
+      ".ytmn-acts .fv.on{color:var(--ytm-accent)}",
+      ".ytmn-menu{position:absolute;bottom:46px;left:32px;transform:none;background:#282828;border:1px solid var(--ytm-line);border-radius:10px;padding:6px;min-width:250px;max-height:300px;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.65);z-index:5;display:none}",
+      ".ytmn-menu.on{display:block}.ytmn-menu button{width:100%;height:auto!important;padding:10px 12px!important;border-radius:6px!important;background:none!important;justify-content:flex-start;display:flex!important;text-align:left;font-size:13px}",
+      ".ytmn-seek{width:100%;--seek:0%}",
+      ".ytmn-seek input{display:block;width:100%;height:16px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}",
+      ".ytmn-seek input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(to right,var(--ytm-text) 0,var(--ytm-text) var(--seek),rgba(255,255,255,.28) var(--seek),rgba(255,255,255,.28) 100%)}",
+      ".ytmn-seek input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border:0;border-radius:50%;background:var(--ytm-text);box-shadow:0 1px 4px rgba(0,0,0,.4)}",
+      ".ytmn-seek input::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.28)}.ytmn-seek input::-moz-range-progress{height:3px;background:var(--ytm-text)}.ytmn-seek input::-moz-range-thumb{width:12px;height:12px;border:0;background:var(--ytm-text)}",
+      ".ytmn-seek .tm{display:flex;justify-content:space-between;margin-top:1px;color:var(--ytm-muted);font-size:11px;font-variant-numeric:tabular-nums}",
+      ".ytmn-ctl{display:flex;align-items:center;justify-content:space-between;width:min(100%,390px);align-self:center;gap:4px}",
+      ".ytmn-ctl .sm{position:relative;width:44px;height:44px;color:var(--ytm-muted)}.ytmn-ctl .sm.on{color:var(--ytm-text)}",
+      ".ytmn-ctl .sm.on::after{content:'';position:absolute;bottom:2px;width:4px;height:4px;border-radius:50%;background:currentColor}",
+      ".ytmn-ctl .pp{width:64px;height:64px;background:var(--ytm-text)!important;color:var(--ytm-bg)}.ytmn-ctl .pp:hover{background:rgba(255,255,255,.88)!important}",
+      ".ytmn-ctl .pp svg{width:36px;height:36px}.ytmn-ctl .nv svg{width:32px;height:32px}.ytmn-ctl .nv{width:50px;height:50px}",
+      ".ytmn-ctl .lp b{position:absolute;right:5px;top:4px;font-size:9px;font-weight:900;background:var(--ytm-accent);color:var(--ytm-text);border-radius:50%;width:14px;height:14px;display:grid;place-items:center}",
+      ".ytmn-vol{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ytm-muted)}.ytmn-vol svg{width:20px;height:20px}",
+      ".ytmn-vol input{width:120px;accent-color:var(--ytm-text);cursor:pointer}",
+      ".ytmn-side{display:flex;flex-direction:column;min-width:0;min-height:0;height:min(720px,calc(100dvh - 112px));background:rgba(8,8,8,.48);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:8px 0;align-self:center;overflow:hidden;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}",
+      ".ytmn-qhead{padding:12px 20px 14px;border-bottom:1px solid var(--ytm-line)}.ytmn-side h2{margin:0;font-size:16px;letter-spacing:0;color:var(--ytm-text);font-weight:700}.ytmn-count{margin:4px 0 0;color:var(--ytm-muted);font-size:12px}",
+      ".ytmn-list{overflow-y:auto;padding:8px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}",
+      ".ytmn-q{position:relative;display:grid!important;place-items:center stretch!important;justify-items:stretch!important;box-sizing:border-box;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;cursor:pointer;width:100%;text-align:left;border-radius:6px!important}",
+      ".ytmn-q img{width:52px;height:52px;border-radius:4px;object-fit:cover;background:#222}",
+      ".ytmn-q .t{font-size:14px;line-height:1.35;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ytmn-q .a{font-size:12px;color:var(--ytm-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}.ytmn-q .d{font-size:11px;color:var(--ytm-muted);font-variant-numeric:tabular-nums}",
+      ".ytmn-q.cur{background:rgba(255,255,255,.12)!important}.ytmn-q.cur::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--ytm-accent)}.ytmn-q.cur .t{color:var(--ytm-text)}",
+      ".ytmn-ghost{color:var(--ytm-muted);padding:20px;text-align:center}",
+      "@media (max-height:820px) and (min-width:901px){.ytmn-in{padding-top:8px;gap:16px 44px}.ytmn-art{width:min(100%,330px)}.ytmn-main{gap:10px}.ytmn-ctl .pp{width:56px;height:56px}.ytmn-vol{display:none}}",
+      "@media (max-width:900px){.ytmn{overflow:visible}.ytmn-in{grid-template-columns:1fr;gap:28px;padding:8px 18px 40px;min-height:100dvh}.ytmn-main{max-width:520px;gap:16px}.ytmn-art{width:min(100%,400px)}.ytmn-side{width:100%;max-width:620px;max-height:440px;justify-self:center;align-self:auto}.ytmn-now{display:none}}",
+      "@media (max-width:480px){.ytmn-in{padding:6px 16px 32px}.ytmn-art{width:min(86vw,360px)}.ytmn-meta h1{font-size:21px}.ytmn-ctl{width:100%}.ytmn-vol input{width:100px}.ytmn-side{border-radius:10px}.ytmn-top .lg{font-size:18px}}",
+      "@media (prefers-reduced-motion:reduce){.ytmn *{scroll-behavior:auto!important;transition:none!important}}"
     ].join("\n");
     document.head.appendChild(st3);
     var MI = {
@@ -13516,7 +13418,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
       repeat: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>',
       vol: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"/></svg>'
     };
-    var R = { root: null, id: "", repeat: false, vol: 100, dragging: false };
+    var R = { root: null, id: "", repeat: false, vol: P.volume, dragging: false, shuffle: false };
 
     function close() { R.root = null; window.__nkMusicPaint = null; document.body.classList.remove("nk-mplay"); }
 
@@ -13534,20 +13436,24 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
       if (s) {
         if (q(".ytmn-art img").dataset.id !== s.id) {
           q(".ytmn-art img").dataset.id = s.id;
-          q(".ytmn-art img").src = "https://i.ytimg.com/vi/" + s.id + "/hqdefault.jpg";
-          q(".ytmn-bg").style.backgroundImage = "url(https://i.ytimg.com/vi/" + s.id + "/hqdefault.jpg)";
+          q(".ytmn-art img").src = "https://i.ytimg.com/vi/" + s.id + "/maxresdefault.jpg";
+          q(".ytmn-bg").style.backgroundImage = "url(https://i.ytimg.com/vi/" + s.id + "/maxresdefault.jpg)";
           q("h1").textContent = s.title; q(".ytmn-meta p").textContent = s.artist;
           document.title = s.title + " - NKYSTubeMusic";
           renderQueue();
         }
       }
+      r.classList.toggle("is-paused", !P.playing);
       q(".pp").innerHTML = P.playing ? ICON.pause : ICON.play;
       q(".pp").setAttribute("aria-label", P.playing ? "一時停止" : "再生");
       if (!R.dragging) { var sk = q(".ytmn-seek input"); sk.max = String(Math.max(1, Math.round(P.d))); sk.value = String(Math.round(P.t)); }
+      q(".ytmn-seek").style.setProperty("--seek", (P.d ? Math.min(100, P.t / P.d * 100) : 0) + "%");
       q(".tm .c").textContent = fmtDur(P.t); q(".tm .e").textContent = fmtDur(P.d);
       q(".nv.pv").disabled = P.idx <= 0; q(".nv.nx").disabled = P.idx >= P.queue.length - 1;
       var lpb = q(".rp"); lpb.classList.toggle("on", P.loop !== "off"); lpb.innerHTML = MI.repeat + (P.loop === "one" ? "<b>1</b>" : ""); lpb.setAttribute("aria-label", loopLabel(P.loop)); lpb.title = loopLabel(P.loop);
-      var fvb = q(".fv"); var fon = s && isFav(s.id); fvb.classList.toggle("on", !!fon); fvb.innerHTML = (fon ? LIC.heartOn : LIC.heart) + (fon ? "お気に入り済み" : "お気に入り");
+      var fvb = q(".fv"); var fon = s && isFav(s.id); fvb.classList.toggle("on", !!fon); fvb.innerHTML = fon ? LIC.heartOn : LIC.heart; fvb.setAttribute("aria-label", fon ? "お気に入りから削除" : "お気に入りに追加"); fvb.title = fon ? "お気に入り済み" : "お気に入り";
+      q(".ytmn-count").textContent = P.queue.length + "曲";
+      q(".sh").classList.toggle("on", R.shuffle); q(".sh").setAttribute("aria-pressed", String(R.shuffle));
       /* リピート: 終了直前で頭に戻す */
     }
     function renderQueue() {
@@ -13556,6 +13462,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
       P.queue.forEach(function (s, i) {
         var b = document.createElement("button"); b.type = "button";
         b.className = "ytmn-q" + (i === P.idx ? " cur" : "");
+        if (i === P.idx) b.setAttribute("aria-current", "true");
         b.innerHTML = '<img loading="lazy" referrerpolicy="no-referrer" src="' + img(s) + '" alt=""><div style="min-width:0"><div class="t">' + H(s.title) + '</div><div class="a">' + H(s.artist) + '</div></div><div class="d">' + (s.len ? fmtDur(s.len) : "") + "</div>";
         b.onclick = function () { P.idx = i; load(); };
         box.appendChild(b);
@@ -13566,22 +13473,24 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     function musicPlay(id) {
       document.body.classList.add("nk-music", "nk-mplay");
       var w = el("div", "ytmn");
-      w.innerHTML = '<div class="ytmn-bg"></div><div class="ytmn-in">' +
-        '<div class="ytmn-top"><button type="button" class="bk" aria-label="戻る">' + MI.back + '</button><span class="lg">NKYSTubeMusic</span></div>' +
+      w.innerHTML = '<div class="ytmn-bg" aria-hidden="true"></div><div class="ytmn-shade" aria-hidden="true"></div><div class="ytmn-in">' +
+        '<div class="ytmn-top"><div class="ytmn-brand"><button type="button" class="bk" aria-label="戻る">' + MI.back + '</button><span class="ytmn-brandmark">' + ICON.play + '</span><span class="lg">NKYSTube <b>Music</b></span></div><span class="ytmn-now">再生中</span></div>' +
         '<div class="ytmn-main"><div class="ytmn-art"><img referrerpolicy="no-referrer" alt=""></div>' +
         '<div class="ytmn-meta"><h1>読み込み中…</h1><p></p></div>' +
+        '<div class="ytmn-acts"><button type="button" class="fv" aria-label="お気に入りに追加">' + LIC.heart + '</button><button type="button" class="ad" aria-label="プレイリストに追加" title="プレイリストに追加">' + LIC.add + '</button><div class="ytmn-menu" role="menu"></div></div>' +
         '<div class="ytmn-seek"><input type="range" min="0" max="1" value="0" aria-label="再生位置"><div class="tm"><span class="c">0:00</span><span class="e">0:00</span></div></div>' +
-        '<div class="ytmn-ctl"><button type="button" class="sm sh" aria-label="シャッフル">' + MI.shuffle + '</button>' +
+        '<div class="ytmn-ctl"><button type="button" class="sm sh" aria-label="シャッフル" aria-pressed="false">' + MI.shuffle + '</button>' +
         '<button type="button" class="nv pv" aria-label="前の曲">' + ICON.prev + '</button>' +
         '<button type="button" class="pp" aria-label="再生">' + ICON.play + '</button>' +
         '<button type="button" class="nv nx" aria-label="次の曲">' + ICON.next + '</button>' +
         '<button type="button" class="sm rp lp" aria-label="リピート">' + MI.repeat + '</button></div>' +
-        '<div class="ytmn-acts"><button type="button" class="fv">お気に入り</button><button type="button" class="ad">' + LIC.add + 'プレイリストに追加</button><div class="ytmn-menu" role="menu"></div></div><div class="ytmn-vol">' + MI.vol + '<input type="range" min="0" max="100" value="' + R.vol + '" aria-label="音量"></div></div>' +
-        '<div class="ytmn-side"><h2>次のトラック</h2><div class="ytmn-list"><div class="ytmn-ghost">読み込み中…</div></div></div></div>';
+        '<div class="ytmn-vol">' + MI.vol + '<input type="range" min="0" max="100" value="' + R.vol + '" aria-label="音量"></div></div>' +
+        '<div class="ytmn-side"><div class="ytmn-qhead"><h2>次のトラック</h2><p class="ytmn-count">0曲</p></div><div class="ytmn-list"><div class="ytmn-ghost">読み込み中…</div></div></div></div>';
       view().replaceChildren(w);
       R.root = w; R.id = id;
       window.__nkMusicPaint = mpaint;
       var q = function (x) { return w.querySelector(x); };
+      q(".ytmn-art img").onerror = function () { if (this.src.indexOf("maxresdefault") >= 0) this.src = this.src.replace("maxresdefault", "hqdefault"); else this.onerror = null; };
       q(".bk").onclick = function () { if (history.length > 1) history.back(); else go("/music"); };
       q(".pp").onclick = function () { cmd(P.playing ? "pauseVideo" : "playVideo"); P.playing = !P.playing; paint(); };
       q(".pv").onclick = function () { if (P.t > 3) cmd("seekTo", [0, true]); else step(-1); };
@@ -13606,6 +13515,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
       w.addEventListener("click", function (e) { if (!e.target.closest(".ytmn-acts")) menu.classList.remove("on"); });
       q(".sh").onclick = function () {
         var c = cur(); if (!c) return;
+        R.shuffle = true;
         var rest = P.queue.filter(function (_, i) { return i !== P.idx; });
         for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
         P.queue = [c].concat(rest); P.idx = 0; renderQueue(); mpaint();
@@ -13613,7 +13523,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
       var sk = q(".ytmn-seek input");
       sk.oninput = function () { R.dragging = true; q(".tm .c").textContent = fmtDur(+sk.value); };
       sk.onchange = function () { R.dragging = false; cmd("seekTo", [+sk.value, true]); P.t = +sk.value; paint(); };
-      q(".ytmn-vol input").oninput = function () { R.vol = +this.value; cmd("setVolume", [R.vol]); };
+      q(".ytmn-vol input").oninput = function () { R.vol = P.volume = +this.value; cmd("setVolume", [R.vol]); };
       document.onkeydown = function (e) {
         if (!R.root || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || "")) return;
         if (e.key === " " || e.key === "k" || e.key === "MediaPlayPause") { e.preventDefault(); q(".pp").click(); }
