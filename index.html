@@ -2122,8 +2122,45 @@ header input[type="text"],header input[type="search"],#chSearch,#q{background:rg
 dialog{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 24px 80px rgba(0,0,0,.45)}
 #cpPanel{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 18px 60px rgba(0,0,0,.45)}
 .yt-pop,.sh-menu{background:rgba(28,28,32,.72);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:0 12px 40px rgba(0,0,0,.4)}
-.yt-ctrl .yt-row{background:rgba(12,12,14,.42);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+.yt-ctrl .yt-row{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .ytmp{background:rgba(20,20,22,.6) !important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-top:1px solid var(--glass-line) !important}
+
+/* ===== 再生UI: ぼかし無しの完全透過 ===== */
+#playerWrap .yt-ctrl,#playerWrap .yt-row{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+#playerWrap .yt-row{background:transparent !important;box-shadow:none !important}
+#playerWrap .yt-ctrl{background:linear-gradient(to top,rgba(0,0,0,.55) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%) !important}
+#playerWrap .yt-ctrl .yt-b,#playerWrap .yt-ctrl .yt-txt{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+
+/* ===== シネマティックライティング強化 ===== */
+.nk-glow{left:-7%;right:-7%;top:-12%;bottom:-16%;
+  -webkit-mask-image:radial-gradient(ellipse 62% 58% at 50% 50%,#000 45%,transparent 100%);
+          mask-image:radial-gradient(ellipse 62% 58% at 50% 50%,#000 45%,transparent 100%)}
+.nk-glow canvas{filter:blur(72px) saturate(1.9) brightness(1.15);transform:scale(1.08);animation:nk-breathe 9s ease-in-out infinite}
+@keyframes nk-breathe{0%,100%{transform:scale(1.06)}50%{transform:scale(1.12)}}
+#playerWrap{border-radius:12px;overflow:hidden;box-shadow:0 30px 80px -30px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.04)}
+@media (prefers-reduced-motion:reduce){.nk-glow canvas{animation:none}}
+
+/* ===== ショートUI改良 ===== */
+.short .sh-stage{border-radius:18px;box-shadow:0 24px 70px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06)}
+.short .sh-overlay{background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 100%);padding:40px 72px 24px 16px}
+.short .sh-owner img{width:36px;height:36px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.short .sh-sub{height:32px;padding:0 16px;font-weight:700;transition:transform .15s,background .15s}
+.short .sh-sub:hover{transform:scale(1.04)}
+.short .sh-sub:active{transform:scale(.95)}
+.short .sh-title{font-size:15px;font-weight:500;line-height:1.45}
+.short .sh-act{width:50px;height:50px;background:rgba(255,255,255,.14) !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;box-shadow:none !important;
+  transition:transform .15s var(--ease),background .15s}
+.short .sh-act:hover{background:rgba(255,255,255,.26) !important;transform:scale(1.07)}
+.short .sh-act:active{transform:scale(.88)}
+.short .sh-act.on{background:#fff !important;color:#0f0f0f !important}
+.short .sh-act svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.short .sh-cnt{margin-top:4px;font-size:12px;font-weight:600}
+.short .sh-side{gap:18px}
+.short .sh-mute,.short .sh-modesw{background:rgba(0,0,0,.4) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.short .sh-prog .sh-track{height:3px;transition:height .15s}
+.short .sh-prog:hover .sh-track{height:5px}
+@media(max-width:720px){.short .sh-stage{border-radius:0}.short .sh-act{background:transparent !important}.short .sh-overlay{padding-right:64px}}
 </style>
 </head>
 <style id="nk-yt-theme">
@@ -3390,14 +3427,21 @@ function nkStartGlow() {
             c.__running = false;
             return;
         }
-        if (t - last > 260) {
+        if (t - last > 120) {
             last = t;
             var vp = document.getElementById("vp");
             try {
-                if (vp && vp.readyState >= 2 && !vp.paused)
-                    ctx.drawImage(vp, 0, 0, c.width, c.height);
-                else if (window.__nkGlowImg && window.__nkGlowImg.complete && window.__nkGlowImg.naturalWidth) {
-                    ctx.drawImage(window.__nkGlowImg, 0, 0, c.width, c.height);
+                /* 前フレームに少しずつ重ねて、色の変化をなめらかにフェード */
+                var src = null;
+                if (vp && vp.readyState >= 2)
+                    src = vp;
+                else if (window.__nkGlowImg && window.__nkGlowImg.complete && window.__nkGlowImg.naturalWidth)
+                    src = window.__nkGlowImg;
+                if (src) {
+                    ctx.globalAlpha = c.__primed ? 0.28 : 1;
+                    ctx.drawImage(src, 0, 0, c.width, c.height);
+                    ctx.globalAlpha = 1;
+                    c.__primed = true;
                 }
             }
             catch (_) { }
