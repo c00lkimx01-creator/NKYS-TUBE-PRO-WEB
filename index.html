@@ -4372,13 +4372,24 @@ function pipedToInvidious(d, id) {
 }
 /* NKDLP API: ストリーム取得の主力（/api/v1/stream/{id}）。応答は Invidious 互換の形に揃えて以降の処理をそのまま使う。
    失敗した段階と理由は window.__nkdlpLast に残し、画面の案内に使う（どこで失敗したか分かるように） */
-async function nkdlpVideo(id, signal) {
+/* 直近に失敗した動画 ID（60秒は再リクエストしない。プレビューと視聴ページの二重要求を防ぐ） */
+var NK_FAIL = {};
+function nkdlpVideo(id, signal) {
+    if ((NK_FAIL[id] || 0) > Date.now())
+        return Promise.reject(new Error("NKDLP: 直近に取得に失敗したため再試行を見送りました"));
+    return nkdlpVideoRaw(id, signal).then(function (d) { delete NK_FAIL[id]; return d; }, function (e) {
+        if (!(signal && signal.aborted))
+            NK_FAIL[id] = Date.now() + 60000;
+        throw e;
+    });
+}
+async function nkdlpVideoRaw(id, signal) {
     var fail = function (reason, extra) {
         window.__nkdlpLast = { ok: false, reason: reason, extra: extra || "", videoId: id, at: Date.now() };
         return reason;
     };
     var last = "";
-    for (var attempt = 0; attempt < 3; attempt++) {
+    for (var attempt = 0; attempt < 2; attempt++) {
         if (signal && signal.aborted)
             break;
         var ctl = new AbortController();
@@ -4440,8 +4451,8 @@ async function nkdlpVideo(id, signal) {
         }
         if (!retryable)
             break;
-        if (attempt < 2)
-            await new Promise(function (res) { setTimeout(res, 1000 * (attempt + 1)); });
+        if (attempt < 1)
+            await new Promise(function (res) { setTimeout(res, 1000); });
     }
     throw new Error(last || "NKDLP failed");
 }
@@ -4614,12 +4625,6 @@ function getVideo(id, signal) {
         });
         if (signal && signal.aborted)
             throw Object.assign(new Error("aborted"), { name: "AbortError" });
-        /* 再生できる候補が無ければ NKDLP をもう一度だけ試す（一時的な失敗の救済） */
-        if (!hasStreams(R.nk) && !hasStreams(R.inv) && !hasStreams(R.piped)) {
-            var retryNk = await nkdlpVideo(id).catch(function () { return null; });
-            if (hasStreams(retryNk))
-                R.nk = retryNk;
-        }
         var nk = R.nk, inv = R.inv, piped = R.piped, yta = R.yta, niv = R.niv, wkv = R.wkv;
         var sp0 = S.settings.streamApi || "nkdlp";
         var chain = sp0 === "piped" ? [piped, nk, inv] : sp0 === "invidious" ? [inv, nk, piped] : [nk, inv, piped];
