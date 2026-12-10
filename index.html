@@ -3393,7 +3393,7 @@ function nkPvGet(id, signal) {
     var c = nkPvCache.get(id);
     if (c && Date.now() - c.at < 300000)
         return Promise.resolve(nkPickPreview(c.d));
-    return nkdlpVideo(id, signal).then(function (d) {
+    return nkdlpVideo(id, signal).catch(function () { return ytiVideo(id); }).then(function (d) {
         nkPvCache.set(id, { d: d, at: Date.now() });
         if (nkPvCache.size > 60)
             nkPvCache.delete(nkPvCache.keys().next().value);
@@ -4570,6 +4570,63 @@ function nkdlpNormalize(d, id) {
 window.__nkysGetStreams = function (id) {
     return getVideo(id).then(function (v) { return cobaltStreams(id, pickStreams(v)); }).catch(function () { return []; });
 };
+/* YouTube の player API を直接呼んで再生用 URL を得る（ブラウザから直接。NKDLP / Worker を経由しない）。
+   クライアントを順に試す。ANDROID_VR は署名解読が要らず最も安定している。 */
+var YTI_CLIENTS = [
+    { name: "ANDROID_VR", ctx: { clientName: "ANDROID_VR", clientVersion: "1.60.19", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "ja", gl: "JP" } },
+    { name: "ANDROID", ctx: { clientName: "ANDROID", clientVersion: "20.03.35", osName: "Android", osVersion: "14", androidSdkVersion: 34, hl: "ja", gl: "JP" } },
+    { name: "IOS", ctx: { clientName: "IOS", clientVersion: "20.03.02", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.2.1.22C161", hl: "ja", gl: "JP" } },
+];
+function ytiPlayer(videoId, client) {
+    var body = JSON.stringify({ context: { client: client.ctx }, videoId: videoId, contentCheckOk: true, racyCheckOk: true });
+    /* text/plain にするとプリフライト（OPTIONS）が出ず、ブラウザから直接呼べる */
+    return fetch("https://www.googleapis.com/youtubei/v1/player?prettyPrint=false", {
+        method: "POST", mode: "cors", credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: body,
+    }).then(function (r) {
+        if (!r.ok) throw new Error("player HTTP " + r.status);
+        return r.json();
+    });
+}
+/* player の応答を、既存の描画・選択ロジック（Invidious 互換の形）に変換する */
+function ytiToInvidious(p, id) {
+    var sd = p && p.streamingData;
+    if (!sd)
+        return null;
+    var label = function (f) { return f.qualityLabel || (f.height ? f.height + "p" : ""); };
+    var formatStreams = (sd.formats || []).filter(function (f) { return f && f.url; }).map(function (f) {
+        return { url: f.url, type: f.mimeType || "video/mp4", qualityLabel: label(f), height: f.height || 0, itag: String(f.itag || ""), bitrate: +f.bitrate || 0 };
+    });
+    var adaptiveFormats = (sd.adaptiveFormats || []).filter(function (f) { return f && f.url; }).map(function (f) {
+        return { url: f.url, type: f.mimeType || "", qualityLabel: label(f), height: f.height || 0, itag: String(f.itag || ""), bitrate: +f.bitrate || 0, contentLength: f.contentLength || null };
+    });
+    var hls = sd.hlsManifestUrl || "";
+    if (!formatStreams.length && !adaptiveFormats.length && !hls)
+        return null;
+    var vd = p.videoDetails || {};
+    return {
+        videoId: id, title: vd.title || "", author: vd.author || "", authorId: vd.channelId || "",
+        viewCount: +vd.viewCount || 0, lengthSeconds: +vd.lengthSeconds || 0, description: vd.shortDescription || "",
+        formatStreams: formatStreams, adaptiveFormats: adaptiveFormats, hlsUrl: hls, __src: "innertube",
+    };
+}
+function ytiVideo(id) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(String(id || "")))
+        return Promise.reject(new Error("invalid video id"));
+    var tryClient = function (k) {
+        if (k >= YTI_CLIENTS.length)
+            return Promise.resolve(null);
+        return ytiPlayer(id, YTI_CLIENTS[k]).then(function (p) {
+            return ytiToInvidious(p, id) || tryClient(k + 1);
+        }, function () { return tryClient(k + 1); });
+    };
+    return tryClient(0).then(function (r) {
+        if (!r)
+            throw new Error("player API: 再生できる形式がありません");
+        return r;
+    });
+}
 /* 動画データ: yt.omada.cafe を主・Piped / Invidious を副として同時に取得し、
    ストリームが取れたものを採用する。全部だめなら取得失敗として表示する。 */
 function getVideo(id, signal) {
@@ -4592,9 +4649,10 @@ function getVideo(id, signal) {
         var ytaP = ytaVideo(id, signal).catch(function () { return null; });
         var nivP = nivVideo(id, signal).catch(function () { return null; });
         var wkP = wkVideo(id, signal).catch(function () { return null; });
+        var ytiP = ytiVideo(id).catch(function () { return null; });
         var R = {};
         var tag = function (k, pr) { return pr.then(function (x) { R[k] = x; return x; }); };
-        var all = [tag("nk", nkP), tag("inv", invP), tag("piped", pipedP), tag("yta", ytaP), tag("niv", nivP), tag("wkv", wkP)];
+        var all = [tag("nk", nkP), tag("yti", ytiP), tag("inv", invP), tag("piped", pipedP), tag("yta", ytaP), tag("niv", nivP), tag("wkv", wkP)];
         /* NKDLP は主力なので、再生できる候補が揃うまで待つ（応答が遅くても取得失敗にしない）。
            他の取得元が先に再生できる候補を出した場合だけ、NKDLP を最大 4 秒待つ。 */
         await new Promise(function (resolve) {
@@ -4605,7 +4663,7 @@ function getVideo(id, signal) {
                 resolve();
             } };
             var hasAny = function () {
-                return [R.nk, R.inv, R.piped, R.yta, R.niv, R.wkv].some(function (x) { return hasStreams(x); });
+                return [R.nk, R.yti, R.inv, R.piped, R.yta, R.niv, R.wkv].some(function (x) { return hasStreams(x); });
             };
             var check = function () {
                 if (done)
@@ -4625,11 +4683,11 @@ function getVideo(id, signal) {
         });
         if (signal && signal.aborted)
             throw Object.assign(new Error("aborted"), { name: "AbortError" });
-        var nk = R.nk, inv = R.inv, piped = R.piped, yta = R.yta, niv = R.niv, wkv = R.wkv;
+        var nk = R.nk, yti = R.yti, inv = R.inv, piped = R.piped, yta = R.yta, niv = R.niv, wkv = R.wkv;
         var sp0 = S.settings.streamApi || "nkdlp";
-        var chain = sp0 === "piped" ? [piped, nk, inv] : sp0 === "invidious" ? [inv, nk, piped] : [nk, inv, piped];
+        var chain = sp0 === "piped" ? [piped, nk, yti, inv] : sp0 === "invidious" ? [inv, nk, yti, piped] : [nk, yti, inv, piped];
         var v = chain.map(function (x) { return (hasStreams(x) ? x : null); }).find(Boolean) ||
-            (wkv || niv || nk || inv || piped || yta);
+            (wkv || niv || nk || yti || inv || piped || yta);
         if (v) {
             v.__streamSource = v.__src || (v === inv ? "invidious" : "unknown");
             v.__infoSource = wkv ? "worker" : (v.__src === "nkdlp" ? (inv ? "invidious" : (piped ? "piped" : "unknown")) : (v.__src || (v === inv ? "invidious" : "unknown")));
@@ -7908,7 +7966,7 @@ function hOf(f) {
 function pickStreams(v) {
     var out = [];
     /* NKDLP の URL は取得時の IP に固定される（ip= パラメータ）。プロキシを経由しても通らないので直接読み込む */
-    var direct = v.__src === "nkdlp";
+    var direct = v.__src === "nkdlp" || v.__src === "innertube";
     (v.formatStreams || []).forEach(function (f) {
         if (!f.url)
             return;
