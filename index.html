@@ -88,8 +88,8 @@
   window.addEventListener&&window.addEventListener("unhandledrejection",function(ev){var r=ev&&ev.reason;if(r&&/is not (a function|defined|iterable)|undefined is not|Cannot read|SyntaxError|TypeError/i.test(String(r&&r.message||r)))window.onerror("Promise: "+(r&&r.message||r),"",0,0,r);});
 })();
 </script>
-<meta name="nkys-build" content="overlay-motion-v8" />
-<script>console.info("NKYS Tube Pro build: overlay-motion-v8");</script>
+<meta name="nkys-build" content="bars-v9" />
+<script>console.info("NKYS Tube Pro build: bars-v9");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark light" />
 <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
@@ -2127,17 +2127,21 @@ dialog{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);b
 .ytmp{background:rgba(20,20,22,.6) !important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-top:1px solid var(--glass-line) !important}
 
 /* ===== 再生UI: 透過を保ち、ぼかしはコントロール帯の左右・下端まで全面にかける ===== */
-#playerWrap .yt-ctrl{left:0 !important;right:0 !important;bottom:0 !important;width:100%;margin:0;border-radius:0 !important;box-sizing:border-box;isolation:isolate;background:linear-gradient(to top,rgba(0,0,0,.58) 0%,rgba(0,0,0,.16) 64%,rgba(0,0,0,0) 100%) !important}
-#playerWrap .yt-ctrl::before{content:"";position:absolute;inset:0 -1px -1px;z-index:0;pointer-events:none;background:rgba(0,0,0,.035);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 48%);mask-image:linear-gradient(to bottom,transparent 0%,#000 48%);transition:opacity .2s}
+#playerWrap .yt-ctrl{left:0 !important;right:0 !important;bottom:0 !important;width:100%;margin:0;border-radius:0 !important;box-sizing:border-box;isolation:isolate;background:transparent !important}
+#playerWrap .yt-ctrl::before{display:none !important}
 #playerWrap .yt-ctrl>*,#playerWrap .yt-row{position:relative;z-index:1;background:transparent !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
 #playerWrap.nk-mini:not(:hover) .yt-ctrl::before{opacity:0}
 #playerWrap .yt-ctrl .yt-b,#playerWrap .yt-ctrl .yt-txt{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+/* 下部コントロール帯: ぼかし・グラデーションを外し、背景は完全に透過させる */
+#playerWrap .yt-ctrl,#playerWrap .yt-ctrl::before,#playerWrap .yt-ctrl::after{background:none !important;background-image:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;mask-image:none !important;-webkit-mask-image:none !important}
+#playerWrap .yt-ctrl::before,#playerWrap .yt-ctrl::after{content:none !important;display:none !important}
+#playerWrap .yt-ctrl *{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 
 /* ===== シネマティックライティング強化 ===== */
 .nk-glow{left:-7%;right:-7%;top:-12%;bottom:-16%;
-  -webkit-mask-image:radial-gradient(ellipse 62% 58% at 50% 50%,#000 45%,transparent 100%);
-          mask-image:radial-gradient(ellipse 62% 58% at 50% 50%,#000 45%,transparent 100%)}
-.nk-glow canvas{filter:blur(72px) saturate(1.9) brightness(1.15);transform:scale(1.08);animation:nk-breathe 9s ease-in-out infinite}
+  -webkit-mask-image:radial-gradient(ellipse 74% 70% at 50% 50%,#000 50%,transparent 100%);
+          mask-image:radial-gradient(ellipse 74% 70% at 50% 50%,#000 50%,transparent 100%)}
+.nk-glow canvas{filter:blur(60px) saturate(2.3) brightness(1.3) contrast(1.12);transform:scale(1.08);animation:nk-breathe 9s ease-in-out infinite}
 @keyframes nk-breathe{0%,100%{transform:scale(1.06)}50%{transform:scale(1.12)}}
 #playerWrap{border-radius:12px;overflow:hidden;box-shadow:0 30px 80px -30px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.04)}
 @media (prefers-reduced-motion:reduce){.nk-glow canvas{animation:none}}
@@ -2167,8 +2171,8 @@ dialog{background:rgba(24,24,28,.62);-webkit-backdrop-filter:var(--glass-blur);b
 </head>
 <style id="nk-yt-theme">
 /* ===== NKYS Tube Pro: YouTube風テーマ（v2 上書き） ===== */
-:root{--nk-chip:#272727;--nk-chip-hover:#3a3a3a;--nk-glow:.75}
-:root[data-theme="light"]{--nk-chip:#f2f2f2;--nk-chip-hover:#e5e5e5;--nk-glow:.3}
+:root{--nk-chip:#272727;--nk-chip-hover:#3a3a3a;--nk-glow:1}
+:root[data-theme="light"]{--nk-chip:#f2f2f2;--nk-chip-hover:#e5e5e5;--nk-glow:.5}
 html,body{font-family:"YouTube Sans","Roboto","Noto Sans JP",Arial,sans-serif}
 
 /* ---- ヘッダー: 左上はYouTubeロゴ（SVG） ---- */
@@ -2193,8 +2197,8 @@ header{background:var(--bg)}
 
 /* ---- 再生ページ: シネマティックライティング ---- */
 .nk-stage{position:relative;isolation:isolate;width:100%}
-.nk-glow{position:absolute;left:-3%;right:-3%;top:-4%;bottom:-8%;z-index:-1;pointer-events:none;opacity:var(--nk-glow);transition:opacity .6s}
-.nk-glow canvas{width:100%;height:100%;display:block;filter:blur(56px) saturate(1.7);transform:scale(1.02);transition:filter .6s}
+.nk-glow{position:absolute;left:-6%;right:-6%;top:-8%;bottom:-14%;z-index:-1;pointer-events:none;opacity:var(--nk-glow);transition:opacity .6s}
+.nk-glow canvas{width:100%;height:100%;display:block;filter:blur(48px) saturate(2.3) brightness(1.3) contrast(1.12);transform:scale(1.04);transition:filter .6s}
 #playerWrap{position:relative;z-index:1;box-shadow:0 20px 60px -20px rgba(0,0,0,.7);background:#000}
 
 /* ---- 再生UI（YouTube風コントロールバー） ---- */
@@ -2283,7 +2287,7 @@ body.theater .watch > div > .nk-stage{padding:0 !important;margin:0 !important}
 body.theater #playerWrap{width:100% !important;height:min(56.25vw,calc(100vh - var(--hdr))) !important;aspect-ratio:auto !important;border-radius:0 !important;box-shadow:none !important;max-width:none !important}
 body.theater #vp{height:100%;width:100%;object-fit:contain}
 body.theater #playerWrap iframe{height:100% !important}
-body.theater .nk-glow{opacity:.95}
+body.theater .nk-glow{opacity:1}
 body.theater .watch > div > *:not(.nk-stage){padding-left:24px;padding-right:24px}
 body.theater #vtitle{padding-left:24px !important;padding-right:24px !important}
 body.theater #side{display:grid !important;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 16px;padding:0 !important}
@@ -2317,6 +2321,101 @@ body.theater #chips{display:none !important}
 
 /* 再生ページ: 右下の設定フロートボタンが全画面ボタンに重ならないよう上へ移動 */
 body.is-watch #cpFab{top:72px !important;bottom:auto !important}
+
+/* ===== Player bottom bar: keep the control bar inside the video frame (no glow spill) ===== */
+#playerWrap .yt-ctrl{transform:none !important;transition:opacity .25s ease !important;bottom:0 !important;top:auto !important;background:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+#playerWrap .yt-ctrl::before,#playerWrap .yt-ctrl::after{display:none !important;content:none !important}
+
+/* ===== Playback speed menu: 2 columns so every speed (up to 3x) is visible without clipping ===== */
+#playerWrap .yt-sppop:not([hidden]){display:grid !important;grid-template-columns:1fr 1fr;gap:2px;width:230px;max-height:min(360px,62vh);overflow-y:auto;padding:6px;box-sizing:border-box;bottom:calc(100% + 8px);right:-6px;left:auto}
+#playerWrap .yt-sppop .yt-pop-h{grid-column:1 / -1;padding:6px 8px 4px}
+#playerWrap .yt-sppop .yt-pop-i{margin:0;white-space:nowrap}
+
+/* ===== Watch page: hide the top-right control panel button and panel ===== */
+body.is-watch #cpFab,body.is-watch #cpPanel,#cpFab,#cpPanel{display:none !important;visibility:hidden !important;pointer-events:none !important}
+body.is-watch #cpFab,body.is-watch #cpPanel{display:none !important}
+
+/* ===== Top bars: translucent glass (header, search, chips) ===== */
+:root{--bar-glass:rgba(15,15,15,.34);--bar-glass-line:rgba(255,255,255,.10);--bar-input:rgba(255,255,255,.10)}
+:root[data-theme="light"]{--bar-glass:rgba(255,255,255,.42);--bar-glass-line:rgba(0,0,0,.07);--bar-input:rgba(255,255,255,.55)}
+header,header.scrolled{background:var(--bar-glass) !important;-webkit-backdrop-filter:blur(20px) saturate(170%) !important;backdrop-filter:blur(20px) saturate(170%) !important;border-bottom:1px solid var(--bar-glass-line) !important}
+header input[type="text"],header input[type="search"],#q,#chSearch{background:var(--bar-input) !important;border:1px solid var(--bar-glass-line) !important;-webkit-backdrop-filter:blur(14px) saturate(150%) !important;backdrop-filter:blur(14px) saturate(150%) !important}
+#chips{background:var(--bar-glass) !important;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid var(--bar-glass-line)}
+.chPage .chTabs{background:var(--bar-glass) !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+
+/* 検索欄の内側の塗りも透過させ、バー全体を一体のガラスに見せる（後段で上書き） */
+header,header.scrolled{background:rgba(15,15,15,.62) !important;-webkit-backdrop-filter:blur(22px) saturate(170%) !important;backdrop-filter:blur(22px) saturate(170%) !important}
+:root[data-theme="light"] header,:root[data-theme="light"] header.scrolled{background:rgba(255,255,255,.66) !important}
+.searchbox .sfield,body.msearch .searchbox .sfield,body.is-results .searchbox .sfield{background:rgba(255,255,255,.16) !important;-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);border-color:rgba(255,255,255,.14) !important}
+.searchbox button.sbtn,.searchbox button[type="submit"],body.msearch .searchbox .voice-search,body.is-results .searchbox .voice-search,.searchbox .voice-search{background:rgba(255,255,255,.10) !important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-color:rgba(255,255,255,.14) !important}
+.searchbox button.sbtn:hover,.searchbox .voice-search:hover{background:rgba(255,255,255,.20) !important}
+:root[data-theme="light"] .searchbox .sfield,:root[data-theme="light"] .searchbox button.sbtn,:root[data-theme="light"] .searchbox .voice-search{background:rgba(255,255,255,.45) !important;border-color:rgba(0,0,0,.08) !important}
+#chips{background:rgba(15,15,15,.6) !important}
+:root[data-theme="light"] #chips{background:rgba(255,255,255,.64) !important}
+
+/* ===== Search box: clean single-layer pill (no nested blur, no inset shadow) ===== */
+.searchbox .sfield,body.msearch .searchbox .sfield,body.is-results .searchbox .sfield{background:rgba(255,255,255,.07) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;box-shadow:none !important;border:1px solid rgba(255,255,255,.12) !important;border-right:0 !important;border-radius:22px 0 0 22px !important}
+.searchbox .sfield:focus-within{border-color:rgba(255,255,255,.32) !important}
+.searchbox button.sbtn,.searchbox button[type="submit"]{background:rgba(255,255,255,.07) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;box-shadow:none !important;border:1px solid rgba(255,255,255,.12) !important;border-left:0 !important;border-radius:0 22px 22px 0 !important}
+.searchbox button.sbtn:hover,.searchbox button[type="submit"]:hover{background:rgba(255,255,255,.14) !important}
+.searchbox .voice-search,body.msearch .searchbox .voice-search,body.is-results .searchbox .voice-search{background:rgba(255,255,255,.07) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;box-shadow:none !important;border:1px solid rgba(255,255,255,.12) !important}
+.searchbox .voice-search:hover{background:rgba(255,255,255,.14) !important}
+:root[data-theme="light"] .searchbox .sfield,:root[data-theme="light"] .searchbox button.sbtn,:root[data-theme="light"] .searchbox button[type="submit"],:root[data-theme="light"] .searchbox .voice-search{background:#fff !important;border-color:rgba(0,0,0,.12) !important}
+:root[data-theme="light"] .searchbox button.sbtn:hover,:root[data-theme="light"] .searchbox .voice-search:hover{background:#f2f2f2 !important}
+
+/* ===== Search box: solid dark pill like YouTube (no grey haze) ===== */
+.searchbox .sfield,body.msearch .searchbox .sfield,body.is-results .searchbox .sfield{background:#121212 !important;border:1px solid #303030 !important;border-right:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+.searchbox .sfield:focus-within{border-color:#1c62b9 !important}
+.searchbox .sfield input{color:#f1f1f1 !important}
+.searchbox button.sbtn,.searchbox button[type="submit"]{background:#222 !important;border:1px solid #303030 !important;border-left:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;color:#f1f1f1 !important}
+.searchbox button.sbtn:hover,.searchbox button[type="submit"]:hover{background:#2c2c2c !important}
+.searchbox .voice-search,body.msearch .searchbox .voice-search,body.is-results .searchbox .voice-search{background:#181818 !important;border:1px solid #303030 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;color:#f1f1f1 !important}
+.searchbox .voice-search:hover{background:#2a2a2a !important}
+:root[data-theme="light"] .searchbox .sfield,:root[data-theme="light"] .searchbox button.sbtn,:root[data-theme="light"] .searchbox button[type="submit"],:root[data-theme="light"] .searchbox .voice-search{background:#fff !important;border-color:#cfcfcf !important;color:#0f0f0f !important}
+:root[data-theme="light"] .searchbox .sfield input{color:#0f0f0f !important}
+:root[data-theme="light"] .searchbox button.sbtn:hover,:root[data-theme="light"] .searchbox .voice-search:hover{background:#f0f0f0 !important}
+
+/* ===== Shorts UI (clean) ===== */
+:root{--sx-accent:#ff3d6e}
+body.is-shorts #shortsView .short{height:calc(100dvh - var(--hdr));display:grid;place-items:center}
+body.is-shorts #shortsView .short .sh-stage{height:calc(100dvh - var(--hdr) - 24px) !important;max-height:none !important;width:auto !important;aspect-ratio:9/16;max-width:min(calc((100dvh - var(--hdr) - 24px) * 9 / 16),calc(100vw - 160px)) !important;border-radius:16px !important;overflow:hidden;background:#000;box-shadow:0 18px 50px -18px rgba(0,0,0,.7) !important;margin:0 !important}
+/* 下部: 下から黒のグラデーションで文字を読ませる（箱は付けない） */
+body.is-shorts #shortsView .short .sh-overlay{left:0 !important;right:0 !important;bottom:0 !important;width:auto !important;padding:72px 76px 22px 16px !important;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.4) 55%,rgba(0,0,0,0) 100%) !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);max-height:none}
+body.is-shorts #shortsView .short .sh-owner{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+body.is-shorts #shortsView .short .sh-owner img.author-av{width:32px !important;height:32px !important;border-radius:50%;box-shadow:none}
+body.is-shorts #shortsView .short .sh-name{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-shorts #shortsView .short .sh-sub{height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;font-size:12px;font-weight:600;flex:none}
+body.is-shorts #shortsView .short .sh-title{font-size:14px;font-weight:500;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.is-shorts #shortsView .short .sh-desc{display:none}
+body.is-shorts #shortsView .short .sh-views{display:block !important;background:none !important;padding:0 !important;border:0 !important}
+body.is-shorts #shortsView .short .sh-views{margin-top:6px;font-size:12px;color:rgba(255,255,255,.8)}
+/* 右側: 縦に並んだアイコンだけ（カプセルの箱は付けない） */
+body.is-shorts #shortsView .short .sh-side{position:absolute !important;right:10px !important;top:50% !important;bottom:auto !important;transform:translateY(-50%);display:flex !important;flex-direction:column;align-items:center;gap:16px;background:none !important;border:0 !important;padding:0 !important;box-shadow:none !important;opacity:1 !important;pointer-events:auto}
+body.is-shorts #shortsView .short .sh-actwrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+body.is-shorts #shortsView .short .sh-act{width:44px !important;height:44px !important;border-radius:50%;border:0;background:rgba(0,0,0,.35) !important;color:#fff;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;transition:transform .15s,background .15s}
+body.is-shorts #shortsView .short .sh-act:hover{background:rgba(0,0,0,.5) !important}
+body.is-shorts #shortsView .short .sh-act:active{transform:scale(.92)}
+body.is-shorts #shortsView .short .sh-act.sh-like.on{background:var(--sx-accent) !important}
+body.is-shorts #shortsView .short .sh-act svg{width:22px;height:22px}
+body.is-shorts #shortsView .short .sh-cnt{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+/* 下端: 細い進捗線 */
+body.is-shorts #shortsView .short .sh-prog{left:0 !important;right:0 !important;bottom:0 !important}
+body.is-shorts #shortsView .short .sh-track{height:2px !important;border-radius:0;background:rgba(255,255,255,.28)}
+body.is-shorts #shortsView .short .sh-track i{background:#fff !important;border-radius:0}
+body.is-shorts #shortsView .short .sh-knob{background:#fff;box-shadow:none}
+body.is-shorts #shortsView .short .sh-time{left:auto !important;right:12px !important;bottom:12px !important;font-size:11px;font-weight:600;color:rgba(255,255,255,.85);background:none !important;backdrop-filter:none !important;padding:0}
+/* 上部: 小さな丸いボタン */
+body.is-shorts #shortsView .short .sh-mute,body.is-shorts #shortsView .short .sh-full{top:10px !important;width:36px !important;height:36px !important;border-radius:50%;border:0;background:rgba(0,0,0,.35) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+body.is-shorts #shortsView .short .sh-mute{right:10px !important}
+body.is-shorts #shortsView .short .sh-full{right:54px !important}
+body.is-shorts #shortsView .short .sh-modesw{top:10px !important;left:10px !important;right:auto !important;padding:3px;border-radius:999px;background:rgba(0,0,0,.35) !important;border:0;backdrop-filter:none !important}
+body.is-shorts #shortsView .short .sh-modesw button.on{background:#fff;color:#0f0f0f}
+@media (max-width:720px){
+  body.is-shorts #shortsView .short .sh-stage{width:100% !important;max-width:none !important;height:100% !important;border-radius:0 !important;box-shadow:none !important}
+  body.is-shorts #shortsView .short .sh-overlay{padding:64px 72px 18px 14px !important}
+  body.is-shorts #shortsView .short .sh-side{right:8px !important;gap:14px}
+  body.is-shorts #shortsView .short .sh-act{width:42px !important;height:42px !important}
+}
 </style>
 <body>
 
@@ -2819,17 +2918,11 @@ function nkMountExtras(box, ui, vp, opt) {
     if (isVideo)
         ccBtn.classList.add("nocc");
     /* 字幕は Worker に /api/v1/captions が無いため無効（有効化するには CAPTIONS_ENABLED を true に） */
-    var CAPTIONS_ENABLED = false;
+    var CAPTIONS_ENABLED = true;
     var capId = CAPTIONS_ENABLED && isVideo && opt && opt.v ? vidOf(opt.v) : "";
     if (capId) {
-        nivGet("/api/v1/captions/" + encodeURIComponent(capId), null, 7000).then(function (d) {
-            var list = (Array.isArray(d) ? d : (d && d.captions)) || [];
-            tracks = list.filter(function (c) { return c && (c.url || c.src); }).map(function (c) { return ({
-                label: c.label || c.languageCode || c.language_code || "字幕",
-                lang: c.languageCode || c.language_code || "",
-                raw: new URL(c.url || c.src, NIV).href,
-                src: ""
-            }); });
+        invCaptions(capId).then(function (list) {
+            tracks = list;
             if (!tracks.length) {
                 ccBtn.classList.add("nocc");
                 renderPop();
@@ -3071,10 +3164,10 @@ function nkLiveUpdate(box, ui, vp) {
     }
 }
 
-/* 再生速度（0.25〜2x）。画質変更などで <video> が読み直されても defaultPlaybackRate で維持する */
-var NK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+/* 再生速度（0.25〜3x）。画質変更などで <video> が読み直されても defaultPlaybackRate で維持する */
+var NK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3];
 function nkSetRate(vp, r) {
-    r = Math.min(2, Math.max(0.25, +r || 1));
+    r = Math.min(3, Math.max(0.25, +r || 1));
     window.__nkRate = r;
     if (!vp)
         return;
@@ -3440,7 +3533,7 @@ function nkStartGlow() {
                 else if (window.__nkGlowImg && window.__nkGlowImg.complete && window.__nkGlowImg.naturalWidth)
                     src = window.__nkGlowImg;
                 if (src) {
-                    ctx.globalAlpha = c.__primed ? 0.28 : 1;
+                    ctx.globalAlpha = c.__primed ? 0.4 : 1;
                     ctx.drawImage(src, 0, 0, c.width, c.height);
                     ctx.globalAlpha = 1;
                     c.__primed = true;
@@ -5805,6 +5898,92 @@ function invPlaylist(pid, signal) {
         });
     });
 }
+/* 字幕一覧を Invidious から取得する（/api/v1/captions/{id}）。複数インスタンスへ同時に問い合わせ、最初に成功したものを使う。
+   字幕ファイル(VTT)の URL は取得元インスタンスの絶対URLにする */
+function invCaptions(vid) {
+    return new Promise(function (resolve, reject) {
+        var left = INV_PLAYLIST.length;
+        var done = false;
+        INV_PLAYLIST.forEach(function (base) {
+            var c = new AbortController();
+            var t = setTimeout(function () { c.abort(); }, 8000);
+            fetch(base + "/api/v1/captions/" + encodeURIComponent(vid), { headers: { Accept: "application/json" }, signal: c.signal })
+                .then(function (r) { if (!r.ok) throw new Error(r.status + " " + base); return r.json(); })
+                .then(function (d) {
+                    var raw = (Array.isArray(d) ? d : (d && d.captions)) || [];
+                    var list = raw.filter(function (x) { return x && (x.url || x.src); }).map(function (x) {
+                        return {
+                            label: x.label || x.languageCode || x.language_code || "字幕",
+                            lang: x.languageCode || x.language_code || "",
+                            raw: new URL(x.url || x.src, base).href,
+                            src: ""
+                        };
+                    });
+                    if (!list.length) throw new Error("no captions " + base);
+                    return list;
+                })
+                .then(function (list) {
+                    clearTimeout(t);
+                    if (!done) { done = true; resolve(list); }
+                }, function () {
+                    clearTimeout(t);
+                    left--;
+                    if (left === 0 && !done) reject(new Error("no captions"));
+                });
+        });
+    });
+}
+/* Invidious の1パスを複数インスタンスへ同時に問い合わせ、最初に成功した JSON を返す */
+function invRace(path) {
+    return new Promise(function (resolve, reject) {
+        var left = INV_PLAYLIST.length;
+        var done = false;
+        INV_PLAYLIST.forEach(function (base) {
+            var c = new AbortController();
+            var t = setTimeout(function () { c.abort(); }, 8000);
+            fetch(base + path, { headers: { Accept: "application/json" }, signal: c.signal })
+                .then(function (r) { if (!r.ok) throw new Error(r.status + " " + base); return r.json(); })
+                .then(function (d) { if (!d || typeof d !== "object" || d.error) throw new Error("bad " + base); return d; })
+                .then(function (d) {
+                    clearTimeout(t);
+                    if (!done) { done = true; resolve(d); }
+                }, function () {
+                    clearTimeout(t);
+                    left--;
+                    if (left === 0 && !done) reject(new Error("no invidious response"));
+                });
+        });
+    });
+}
+/* 高評価数（likeCount）と登録者数（subCount）を Invidious から補完する。失敗しても表示は既存のまま */
+function invEnrichMeta(v, id) {
+    var pVideo = v.likeCount ? Promise.resolve(null)
+        : invRace("/api/v1/videos/" + encodeURIComponent(id));
+    return pVideo.then(function (d) {
+        if (d) {
+            if (Number(d.likeCount) > 0) v.likeCount = Number(d.likeCount);
+            if (!v.authorId && d.authorId) v.authorId = d.authorId;
+        }
+        if (v.subCount || !v.authorId) return;
+        return invRace("/api/v1/channels/" + encodeURIComponent(v.authorId)).then(function (c) {
+            var n = Number(c && c.subCount);
+            if (n > 0) v.subCount = n;
+        });
+    }).catch(function () { });
+}
+/* 補完された値を、表示中の視聴ページ（同じ動画のまま）へ反映する */
+function refreshOwnerMeta(v) {
+    if (window.__nkysVideo !== v) return;
+    var sub = document.querySelector(".owner .osub");
+    if (sub && v.subCount) sub.textContent = fmtNum(v.subCount) + "人の登録者";
+    var lk = document.querySelector("#btnLike");
+    if (lk && v.likeCount) {
+        var svg = lk.querySelector("svg");
+        lk.textContent = "";
+        if (svg) lk.appendChild(svg);
+        lk.appendChild(document.createTextNode(fmtNum(v.likeCount)));
+    }
+}
 function wkPlaylist(pid, signal) {
     function result(title, videos) {
         return { title: title || "再生リスト", playlistId: pid, videos: videos };
@@ -7374,6 +7553,7 @@ function pageWatch(id, startAt) {
                     $("#vtitle").outerHTML = "<h1 id=\"vtitle\">".concat(esc(v.title)).concat(isLive(v) ? '<span class="livechip">ライブ</span>' : "", "</h1>");
                     $(".owner").innerHTML = "\n    <img class=\"author-av\" referrerpolicy=\"no-referrer\" src=\"".concat(esc(authorImg(v) || AVATARS.get(v.authorId || "") || NK_AVATAR), "\" alt=\"\">\n    <div>\n      <div class=\"oname\" id=\"goCh\">").concat(collabNameHtml(v.authorId, v.author), "</div>\n      <div class=\"osub\">").concat(v.subCount ? fmtNum(v.subCount) + "人の登録者" : (v.subCountText ? esc(v.subCountText) : ""), "</div>\n    </div>\n    <button class=\"pill ").concat(subbed ? "" : "solid", "\" id=\"btnSub\">").concat(subbed ? "登録済み" : "チャンネル登録", "</button>\n    <div class=\"actions\">\n      <div class=\"pillgroup\">\n        <button class=\"pill\" id=\"btnLike\"><svg viewBox=\"0 0 24 24\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg>").concat(fmtNum(v.likeCount || 0), "</button>\n        <div class=\"sep\"></div>\n        <button class=\"pill\"><svg viewBox=\"0 0 24 24\" style=\"transform:rotate(180deg)\"><path d=\"M18.8 9H14V4.6L11 12v8h7l3-8.6zM3 12h4v8H3z\"/></svg></button>\n      </div>\n      <button class=\"pill\" id=\"btnShare\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z\"/></svg>\u5171\u6709</button><button class=\"pill\" id=\"btnSave\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z\"/></svg>\u4FDD\u5B58</button>\n      \n      <div class=\"player-more-wrap\">\n        <button class=\"pill player-more\" id=\"btnPlayerMore\" type=\"button\" aria-label=\"\u305D\u306E\u4ED6\u306E\u30D7\u30EC\u30A4\u30E4\u30FC\u64CD\u4F5C\" aria-expanded=\"false\" title=\"\u305D\u306E\u4ED6\">\u22EF</button>\n        <div class=\"player-more-menu\" id=\"playerMoreMenu\" role=\"menu\" hidden>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"later\">\u5F8C\u3067\u898B\u308B</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"share-time\">\u518D\u751F\u6642\u9593\u4ED8\u304D\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"theater\" aria-checked=\"false\">\u30B7\u30A2\u30BF\u30FC\u30E2\u30FC\u30C9</button>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"pip\">\u30DF\u30CB\u30D7\u30EC\u30FC\u30E4\u30FC</button>\n          <div class=\"pm-sep\"></div>\n          <div class=\"pm-label\">\u518D\u751F\u65B9\u6CD5</div>\n          <button type=\"button\" role=\"menuitem\" data-player-action=\"mode-stream\">\u30B9\u30C8\u30EA\u30FC\u30E0\uFF08\u9AD8\u753B\u8CEA\u9078\u629E\u53EF\uFF09</button>\n                                      </div>\n      </div>\n    </div>");
                     applyAuthorIcon($(".owner img.author-av"), v);
+                    invEnrichMeta(v, id).then(function () { refreshOwnerMeta(v); });
                     apiName = function (src) { return ({ innertube: "提供JS (INNERTUBE)", nkdlp: "NKDLP API", omada: "INVIDIOUS", invidious: "INVIDIOUS", piped: "PIPED", worker: "WORKER", niv: "INVIDIOUS", siatube: "SIATUBE", yta: "YTAPI" })[src] || "不明"; };
                     streamSource = mode0 === "nocookie-ui" ? "YOUTUBE NOCOOKIE" : streams.some(function (s) { return s.lazy; }) ? "外部API" : streams.length ? apiName(v.__streamSource || v.__src) : (mode0 === "edu" ? "YOUTUBE EDUCATION" : "YOUTUBE NOCOOKIE");
                     infoSource = apiName(v.__infoSource || v.__src || (sia ? "siatube" : "unknown"));
@@ -9328,7 +9508,7 @@ function pageChannel(cid) {
                                                         if (!vids.length)
                                                             return [2 /*return*/, toast("再生リストを取得できませんでした")];
                                                         listName = p.title || "チャンネル再生リスト";
-                                                        S.playlists[listName] = vids;
+                                                        rememberChannelPlaylist(listName, p.playlistId, vids);
                                                         go("/watch?v=" + vidOf(vids[0]) + "&list=" + encodeURIComponent(listName) + "&index=0");
                                                         return [2 /*return*/];
                                                 }
@@ -11071,6 +11251,29 @@ function pageSubs() {
 }
 /* ---- playlists ---- */
 var curList = null, curListIndex = 0;
+/* チャンネル由来の再生リスト: 名前 → playlistId（再読み込み後に中身を取り直すため永続化する） */
+var plSrc = LS.get("plsrc", {});
+/* 取得した再生リストを保存する（S.playlists と localStorage の両方へ） */
+function rememberChannelPlaylist(name, pid, vids) {
+    S.playlists[name] = (vids || []).map(slim);
+    if (pid) {
+        plSrc[name] = pid;
+        LS.set("plsrc", plSrc);
+    }
+    LS.set("playlists", S.playlists);
+}
+/* 保存済みの中身が無い（例: 再読み込み直後）ときに playlistId から取り直す */
+function restoreChannelPlaylist(name) {
+    var pid = plSrc[name];
+    if (!pid)
+        return Promise.resolve(false);
+    return wkPlaylist(pid).then(function (r) {
+        if (!r || !r.videos || !r.videos.length)
+            return false;
+        rememberChannelPlaylist(name, pid, r.videos);
+        return true;
+    }).catch(function () { return false; });
+}
 function savePlaylistPrompt(v) {
     var dlg = $("#dlgSave"), box = $("#saveList");
     var draw = function () {
@@ -11356,7 +11559,11 @@ function renderPage() {
         document.title = "再生中 - NKYS Tube Pro";
         var tRaw = sp.get("t") || sp.get("start") || sp.get("time") ||
             ((currentPath() + currentSearch() + location.hash).match(/[#&?]t=([^&#]+)/) || [])[1] || "";
-        return pageWatch(sp.get("v"), parseTimeParam(tRaw));
+        var wId = sp.get("v"), wT = parseTimeParam(tRaw);
+        if (curList && !S.playlists[curList] && plSrc[curList]) {
+            return restoreChannelPlaylist(curList).then(function () { return pageWatch(wId, wT); });
+        }
+        return pageWatch(wId, wT);
     }
     if (p === "/channel")
         return pageChannel(sp.get("c"));
@@ -11917,8 +12124,8 @@ document.addEventListener("scroll", function () {
     var X = '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
     var TUNE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>';
     var CHEV = '<svg viewBox="0 0 24 24" class="cp-chev" aria-hidden="true"><path d="M9.7 6.3 8.3 7.7l4.3 4.3-4.3 4.3 1.4 1.4 5.7-5.7z"/></svg>';
-    document.body.insertAdjacentHTML("beforeend", '<button type="button" id="cpFab" aria-label="コントロールパネル" title="コントロールパネル">' + GEAR + '</button>' +
-        '<aside id="cpPanel" role="dialog" aria-label="コントロールパネル" hidden>' +
+    document.body.insertAdjacentHTML("beforeend", '<button type="button" id="cpFab" style="display:none !important" aria-label="コントロールパネル" title="コントロールパネル">' + GEAR + '</button>' +
+        '<aside id="cpPanel" role="dialog" aria-label="コントロールパネル" hidden style="display:none !important;visibility:hidden !important">' +
         '<div class="cp-head"><h2>コントロールパネル</h2><button type="button" class="cp-close" id="cpClose" aria-label="閉じる">' + X + '</button></div>' +
         '<div class="cp-tabs" role="tablist">' +
         '<button type="button" class="cp-tab on" data-cp-tab="play">再生</button>' +
