@@ -2435,6 +2435,49 @@ body.is-shorts #shortsView .short .sh-modesw button.on{background:#fff;color:#0f
 }
 </style>
 <body>
+<style>
+/* ===== NKYS Tube: siatube 風スキン（YouTube風UIの上に重ねるだけ） ===== */
+:root:not([data-theme="light"]){
+  --bg:#181818; --bg-elev:#212121; --bg-hover:#2c2c2c; --line:#2e2e2e;
+  --fg:#f1f1f1; --fg-dim:#a8a8a8; --brand:#ff0033;
+  --sheet:#212121; --nav-glass:rgba(24,24,24,.94);
+}
+:root{--sia-card:var(--bg-elev);--sia-bd:var(--line);--sia-r:12px}
+:root[data-theme="light"]{--sia-card:#fff;--sia-bd:#e3e3e3}
+
+/* ヘッダー / サイドバー */
+header{border-bottom:1px solid var(--line)}
+.searchbox .sfield{border-radius:22px 0 0 22px;transition:border-color .15s,box-shadow .15s}
+.searchbox .sfield:focus-within{border-color:var(--brand) !important;box-shadow:0 0 0 1px var(--brand) inset}
+nav,#rail,.rail{border-right:1px solid var(--line)}
+
+/* チップ: 選択中は赤 */
+.chip{border-radius:6px !important;font-weight:700}
+.chip.on{background:var(--brand) !important;color:#fff !important}
+
+/* ホームのカード */
+.grid > .card{background:var(--sia-card);border:1px solid var(--sia-bd);border-radius:var(--sia-r);overflow:hidden;padding-bottom:14px;transition:transform .18s,border-color .18s}
+.grid > .card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--fg) 22%,transparent)}
+.grid > .card > .thumb{border-radius:0 !important}
+.grid > .card .meta{padding:0 14px;margin-top:12px}
+
+/* 検索結果: カードのグリッド表示 */
+.searchResultsMain > div:has(> .list-item){display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;padding:8px 0 24px}
+.searchResultsMain .list-item{flex-direction:column;gap:0;padding:0 0 14px;background:var(--sia-card);border:1px solid var(--sia-bd);border-radius:var(--sia-r);overflow:hidden;transition:transform .18s,border-color .18s}
+.searchResultsMain .list-item:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--fg) 22%,transparent)}
+.searchResultsMain .list-item > .thumb{width:100% !important;border-radius:0 !important;margin:0}
+.searchResultsMain .list-item > .meta,.searchResultsMain .list-item > div:not(.thumb){padding:12px 14px 0}
+.searchResultsMain .list-item .mtitle{font-size:16px;font-weight:700;line-height:1.4;-webkit-line-clamp:3}
+.searchResultsMain .list-item .desc,.searchResultsMain .list-item .mdesc{display:none}
+.searchResultsMain .ch-result{background:var(--sia-card);border:1px solid var(--sia-bd);border-radius:var(--sia-r);padding:14px 18px;margin-bottom:12px}
+.searchResultsSide > *{border-radius:var(--sia-r)}
+@media(max-width:900px){.searchResultsMain > div:has(> .list-item){grid-template-columns:1fr}}
+
+/* ライトモード: アクセントは水色 */
+:root[data-theme="light"]{--sia-accent:#1ea7e1}
+:root[data-theme="light"] .chip.on,:root[data-theme="light"] #chips .chip.on{background:var(--sia-accent) !important;color:#fff !important;border-color:var(--sia-accent) !important;box-shadow:0 4px 14px -4px rgba(30,167,225,.55) !important}
+:root[data-theme="light"] .searchbox .sfield:focus-within{border-color:var(--sia-accent) !important;box-shadow:0 0 0 1px var(--sia-accent) inset}
+</style>
 
 <header>
   <div class="hleft">
