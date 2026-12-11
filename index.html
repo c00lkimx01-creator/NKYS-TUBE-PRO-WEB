@@ -5062,6 +5062,15 @@ function nkdlpNormalize(d, id) {
         (base.formatStreams || []).forEach(function (f) { if (f && f.url) out.formatStreams.push(Object.assign({}, f, { url: absNk(f.url) })); });
         (base.adaptiveFormats || []).forEach(function (f) { if (f && f.url) out.adaptiveFormats.push(Object.assign({}, f, { url: absNk(f.url) })); });
     }
+    else if (base.streamingData) {
+        /* YouTube player 形式（streamingData を含む応答）をそのまま変換 */
+        var yy = ytiToInvidious(base, id);
+        if (yy) {
+            out.formatStreams = yy.formatStreams;
+            out.adaptiveFormats = yy.adaptiveFormats;
+            out.hlsUrl = out.hlsUrl || yy.hlsUrl;
+        }
+    }
     else if (base.videoStreams || base.audioStreams) {
         /* Piped 形式 */
         var pp = pipedToInvidious(base, id);
@@ -5184,7 +5193,8 @@ function ytiVideo(id, signal) {
     return window.NKStream.primary(id, signal, ytiToInvidious);
 }
 function preferredStream(id, signal) {
-    return window.NKStream.resolve(id, signal, ytiVideo, nkdlpVideo);
+    /* 主力は NKDLP API（/api/v1/stream/{id}）。失敗時のみ提供JS（Innertube）へ切り替える */
+    return window.NKStream.resolve(id, signal, nkdlpVideo, ytiVideo);
 }
 var nkPlaybackFallbacks = new Map();
 function nkStreamFallback(id, signal) {
@@ -5216,7 +5226,7 @@ function getVideo(id, signal) {
     if (inflight.has(key))
         return inflight.get(key);
     var p = (async function () {
-        /* 提供JS → NKDLP の順に取得。その他のAPIはメタ情報・追加の代替用。 */
+        /* NKDLP（主力）→ 提供JS（代替）の順に取得。その他のAPIはメタ情報・追加の代替用。 */
         /* ページ移動時は優先取得・代替取得ともに中断する。 */
         var nkP = preferredStream(id, signal).catch(function (e) {
             if (signal && signal.aborted) throw e;
