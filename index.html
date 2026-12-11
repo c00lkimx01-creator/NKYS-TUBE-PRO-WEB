@@ -2477,6 +2477,52 @@ nav,#rail,.rail{border-right:1px solid var(--line)}
 :root[data-theme="light"]{--sia-accent:#1ea7e1}
 :root[data-theme="light"] .chip.on,:root[data-theme="light"] #chips .chip.on{background:var(--sia-accent) !important;color:#fff !important;border-color:var(--sia-accent) !important;box-shadow:0 4px 14px -4px rgba(30,167,225,.55) !important}
 :root[data-theme="light"] .searchbox .sfield:focus-within{border-color:var(--sia-accent) !important;box-shadow:0 0 0 1px var(--sia-accent) inset}
+
+/* 検索結果: 右側の関連欄は非表示 */
+.searchResultsSide{display:none !important}
+.searchResultsLayout{grid-template-columns:minmax(0,1fr) !important}
+
+/* 参考画像に合わせたメニュー: 選択中は赤（ライト時は水色） */
+:root{--draw:250px;--rail:70px;--sia-accent:var(--brand)}
+:root:not([data-theme="light"]){--sia-card:#1c1c1c;--sia-bd:#303030}
+#sidebar{padding:6px 0 18px}
+#sidebar .snav{height:50px;margin:0;padding:0 24px;gap:16px;border-radius:0 !important;font-size:14px;font-weight:500;transform:none}
+#sidebar .snav:hover{background:var(--bg-hover);transform:none}
+#sidebar .snav svg{width:22px;height:22px}
+#sidebar .snav.active,#sidebar .snav[aria-current="page"]{background:var(--bg-hover);color:var(--sia-accent) !important;font-weight:600}
+#sidebar .snav.active::after,#sidebar .snav[aria-current="page"]::after{left:0;right:auto;top:0;bottom:0;width:2px;height:auto;border-radius:0;background:var(--sia-accent)}
+#sidebar .snav.active svg,#sidebar .snav[aria-current="page"] svg{color:var(--sia-accent);fill:currentColor}
+#sidebar .stitle{padding:8px 24px}
+#sidebar .subrow{padding:0 24px;border-radius:0 !important}
+#sidebar .subrow:hover{transform:none}
+#sidebar #loginBox,#sidebar #sideFoot{padding-left:24px;padding-right:24px}
+#sidebar .sdiv{margin:10px 0}
+#sidebar.mini{padding:0 0 12px}
+#sidebar.mini .snav{width:70px;height:70px;margin:0;padding:0;gap:6px;border-radius:0 !important;font-size:10px}
+#sidebar.mini .snav.active::after,#sidebar.mini .snav[aria-current="page"]::after{left:0;right:0;top:auto;bottom:0;width:auto;height:2px}
+#sidebar.mini .snav svg{width:22px;height:22px}
+
+/* 動画カード: 角丸サムネ、太字タイトル、小さなアイコン付きのチャンネル行 */
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
+.grid > .card{padding-bottom:16px}
+.grid > .card .meta{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;row-gap:7px;margin-top:14px;padding:0 16px}
+.grid > .card .meta > div{display:contents}
+.grid > .card .meta > img.author-av{grid-column:1;grid-row:2;width:22px;height:22px;margin-top:1px}
+.grid > .card .mtitle{grid-column:1 / -1;grid-row:1;min-height:2.9em;padding-right:24px;font-size:16px;font-weight:700;line-height:1.45;-webkit-line-clamp:2}
+.grid > .card .mtitle + .msub{grid-column:2;grid-row:2;font-size:13px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid > .card .mtitle + .msub + .msub{grid-column:1 / -1;grid-row:3;margin-top:1px;font-size:12px;line-height:1.5}
+.grid > .card .card-more{top:-3px;right:8px;width:30px;height:30px}
+.grid > .card .dur,.searchResultsMain .list-item .dur{border-radius:3px}
+.searchResultsMain .list-item .mtitle{min-height:2.9em;font-size:16px;font-weight:700;line-height:1.45;-webkit-line-clamp:2}
+.searchResultsMain .list-item .channel-line{margin-top:10px;font-size:13px}
+.searchResultsMain .list-item .channel-line .channel-icon{width:22px;height:22px;flex-basis:22px}
+.searchResultsMain .list-item .channel-line + .msub{margin-top:7px;font-size:12px}
+@media(max-width:700px){
+  #sidebar .snav{height:48px;padding:0 20px}
+  .grid{gap:22px}
+  .grid > .card .meta{padding:0 12px}
+  .grid > .card .mtitle,.searchResultsMain .list-item .mtitle{font-size:15px !important;font-weight:700}
+}
 </style>
 
 <header>
