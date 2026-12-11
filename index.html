@@ -5734,26 +5734,94 @@ function wkChannelPlaylists(cid, sort, signal) {
         });
     });
 }
-/* 再生リストの中身: /api/v1/playlists/{playlistID} */
-function wkPlaylist(pid, signal) {
-    return __awaiter(this, void 0, void 0, function () {
-        var d, vids, _7;
-        return __generator(this, function (_a) {
-            switch (_a.label) {
-                case 0:
-                    _a.trys.push([0, 2, , 3]);
-                    return [4 /*yield*/, wkGet("/api/v1/playlists/" + encodeURIComponent(pid), signal)];
-                case 1:
-                    d = _a.sent();
-                    vids = wkChannelVideos({ contents: (d && d.videos) || [], author: d && d.author, authorId: d && d.authorId });
-                    return [2 /*return*/, { title: (d && d.title) || "再生リスト", playlistId: pid, videos: vids }];
-                case 2:
-                    _7 = _a.sent();
-                    return [2 /*return*/, null];
-                case 3: return [2 /*return*/];
-            }
+/* 再生リストの中身: /api/v1/playlists/{playlistID}
+   1) Worker (quiet-salad) を試す
+   2) 空・失敗なら Invidious インスタンスへ並列に問い合わせ、最初に成功したものを使う
+   Invidious 直叩きは apiFetch を通さない（LEGACY_API_HOSTS により Worker へ書き換えられてしまうため） */
+var INV_PLAYLIST = [
+    "https://iv.catgirl.cloud",
+    "https://invidious.ducks.party",
+    "https://inv.kamuridesu.com",
+    "https://invidious.ritoge.com",
+    "https://inv.nadeko.net",
+    "https://inv1.nadeko.net",
+    "https://inv2.nadeko.net",
+    "https://inv4.nadeko.net",
+];
+/* Invidious の1インスタンスから再生リストを全ページ取得する（1ページ最大100件） */
+function invFetchPlaylist(base, pid, signal) {
+    var all = [];
+    var meta = { title: "", author: "", authorId: "" };
+    function page(n) {
+        var c = new AbortController();
+        var t = setTimeout(function () { c.abort(); }, 8000);
+        var onA = function () { c.abort(); };
+        if (signal) {
+            if (signal.aborted) c.abort();
+            else signal.addEventListener("abort", onA, { once: true });
+        }
+        var url = base + "/api/v1/playlists/" + encodeURIComponent(pid) + "?page=" + n;
+        return fetch(url, { headers: { Accept: "application/json" }, signal: c.signal })
+            .then(function (r) { if (!r.ok) throw new Error(r.status + " " + base); return r.json(); })
+            .finally(function () {
+                clearTimeout(t);
+                if (signal) signal.removeEventListener("abort", onA);
+            })
+            .then(function (d) {
+                if (!d || !Array.isArray(d.videos)) throw new Error("bad playlist " + base);
+                if (n === 1) {
+                    meta.title = d.title || "";
+                    meta.author = d.author || "";
+                    meta.authorId = d.authorId || "";
+                }
+                all = all.concat(d.videos);
+                if (d.videos.length >= 100 && n < 10) return page(n + 1);
+                return all;
+            });
+    }
+    return page(1).then(function (vids) {
+        if (!vids.length) throw new Error("empty playlist " + base);
+        /* サムネは i.ytimg.com を直接使う（Invidious 応答の相対URLを避ける） */
+        var out = vids.filter(function (v) { return v && /^[\w-]{11}$/.test(String(v.videoId || "")); })
+            .map(function (v) {
+                v.videoThumbnails = [{ quality: "medium", url: "https://i.ytimg.com/vi/" + v.videoId + "/mqdefault.jpg" }];
+                return v;
+            });
+        return { title: meta.title, author: meta.author, authorId: meta.authorId, videos: out };
+    });
+}
+/* 複数の Invidious インスタンスへ同時に問い合わせ、最初に成功した結果を返す */
+function invPlaylist(pid, signal) {
+    return new Promise(function (resolve, reject) {
+        var left = INV_PLAYLIST.length;
+        var done = false;
+        INV_PLAYLIST.forEach(function (base) {
+            invFetchPlaylist(base, pid, signal).then(function (r) {
+                if (!done) { done = true; resolve(r); }
+            }, function () {
+                left--;
+                if (left === 0 && !done) reject(new Error("no invidious playlist"));
+            });
         });
     });
+}
+function wkPlaylist(pid, signal) {
+    function result(title, videos) {
+        return { title: title || "再生リスト", playlistId: pid, videos: videos };
+    }
+    return wkGet("/api/v1/playlists/" + encodeURIComponent(pid), signal)
+        .then(function (d) {
+            var vids = wkChannelVideos({ contents: (d && d.videos) || [], author: d && d.author, authorId: d && d.authorId });
+            if (!vids.length) throw new Error("worker playlist empty");
+            return result(d && d.title, vids);
+        })
+        .catch(function () {
+            if (signal && signal.aborted) return null;
+            return invPlaylist(pid, signal).then(function (r) {
+                return result(r.title, wkChannelVideos({ contents: r.videos, author: r.author, authorId: r.authorId }));
+            });
+        })
+        .catch(function () { return null; });
 }
 /* 急上昇: /api/v1/trending */
 function wkTrending(signal) {
