@@ -61,8 +61,270 @@
 })(window);
 
 </script>
-<script src="/nkys-stream.js"></script>
-<script src="/nkys-channel.js"></script>
+<script>
+/* Adapted from the supplied choco-yt Innertube client; no second UI is mounted. */
+(function (root) {
+  "use strict";
+  var hosts = ["https://www.googleapis.com", "https://youtubei.googleapis.com"];
+  var clients = [
+    { clientName: "ANDROID", clientVersion: "21.26.364", androidSdkVersion: 30, osName: "Android", osVersion: "11" },
+    { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30, osName: "Android", osVersion: "11" },
+    { clientName: "ANDROID", clientVersion: "20.10.38", osName: "Android", osVersion: "11" },
+    { clientName: "IOS", clientVersion: "21.26.3", deviceMake: "Apple", deviceModel: "iPhone17,5", osName: "iOS", osVersion: "26.0.0.23A344" },
+    { clientName: "ANDROID", clientVersion: "20.03.35", androidSdkVersion: 34, osName: "Android", osVersion: "14" },
+    { clientName: "IOS", clientVersion: "20.03.02", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.2.1.22C161" },
+    { clientName: "ANDROID", clientVersion: "21.26.364", androidSdkVersion: 30, osName: "Android", osVersion: "11" }
+  ];
+  function aborted(signal) {
+    if (signal && signal.aborted) throw new DOMException("動画取得を中断しました", "AbortError");
+  }
+  function usable(v) {
+    if (!v) return false;
+    if (v.hlsUrl) return true;
+    if ((v.formatStreams || []).some(function (f) { return f.url && /^video\//.test(f.type || "video/mp4"); })) return true;
+    var a = v.adaptiveFormats || [];
+    return a.some(function (f) { return f.url && /^video\//.test(f.type || ""); }) && a.some(function (f) { return f.url && /^audio\//.test(f.type || ""); });
+  }
+  // Like the supplied client, isolate the request origin with a sandboxed bridge.
+  // It does not bypass server access restrictions or decipher protected streams.
+  function createTransport() {
+    var frame = document.createElement("iframe"), pending = new Map(), counter = 0;
+    frame.hidden = true;
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    var readyResolve;
+    var ready = new Promise(function (resolve) { readyResolve = resolve; });
+    function receive(e) {
+      if (e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.type === "NK_PRIMARY_READY") { readyResolve(); return; }
+      if (e.data.type !== "NK_PRIMARY_RESULT") return;
+      var job = pending.get(e.data.id);
+      if (!job) return;
+      job(e.data);
+    }
+    root.addEventListener("message", receive);
+    frame.srcdoc = '<!doctype html><meta name="referrer" content="no-referrer"><script>(' + function () {
+      window.addEventListener("message", async function (ev) {
+        var d = ev.data;
+        if (ev.source !== parent || !d || d.type !== "NK_PRIMARY_FETCH") return;
+        try {
+          var u = new URL(d.url);
+          if (u.protocol !== "https:" || !["www.googleapis.com", "youtubei.googleapis.com"].includes(u.hostname) || u.pathname !== "/youtubei/v1/player" || u.username || u.password) throw new Error("取得先が許可されていません");
+          var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, d.timeout);
+          try {
+            var r = await fetch(u.href, { method: "POST", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: d.body, signal: ctl.signal });
+            var text = await r.text();
+            parent.postMessage({ type: "NK_PRIMARY_RESULT", id: d.id, ok: r.ok, text: text }, "*");
+          } finally { clearTimeout(timer); }
+        } catch (_) { parent.postMessage({ type: "NK_PRIMARY_RESULT", id: d.id, ok: false }, "*"); }
+      });
+      parent.postMessage({ type: "NK_PRIMARY_READY" }, "*");
+    }.toString() + ')();<\/script>';
+    document.body.appendChild(frame);
+    function request(url, body, signal, timeout) {
+      return new Promise(function (resolve, reject) {
+        var id = ++counter;
+        function finish(error, result) {
+          clearTimeout(timer); pending.delete(id);
+          if (signal) signal.removeEventListener("abort", cancel);
+          if (error) reject(error); else resolve(result);
+        }
+        function cancel() { finish(new DOMException("動画取得を中断しました", "AbortError")); }
+        var timer = setTimeout(function () { finish(new Error("動画取得がタイムアウトしました")); }, timeout);
+        pending.set(id, function (d) {
+          if (!d.ok) { finish(new Error("提供JSの取得先から動画を取得できませんでした")); return; }
+          try { finish(null, JSON.parse(d.text)); } catch (_) { finish(new Error("動画の応答を読み取れませんでした")); }
+        });
+        if (signal) {
+          signal.addEventListener("abort", cancel, { once: true });
+          if (signal.aborted) { cancel(); return; }
+        }
+        ready.then(function () {
+          if (pending.has(id) && frame.contentWindow) frame.contentWindow.postMessage({ type: "NK_PRIMARY_FETCH", id: id, url: url, body: body, timeout: timeout }, "*");
+        });
+      });
+    }
+    request.dispose = function () {
+      pending.forEach(function (job) { job({ ok: false }); });
+      root.removeEventListener("message", receive); frame.remove();
+    };
+    return request;
+  }
+  async function primary(id, signal, normalize, suppliedTransport) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(String(id || ""))) throw new Error("動画IDが正しくありません");
+    aborted(signal);
+    var transport = suppliedTransport || createTransport(), deadline = Date.now() + 18000;
+    try {
+      for (var i = 0; i < clients.length; i++) {
+        for (var j = 0; j < hosts.length; j++) {
+          aborted(signal);
+          var remaining = deadline - Date.now();
+          if (remaining <= 0) throw new Error("提供JSでの動画取得がタイムアウトしました");
+          var body = { context: { client: Object.assign({}, clients[i], { hl: "ja", gl: "JP" }) }, videoId: id, contentCheckOk: true, racyCheckOk: true };
+          if (i < 4) body.params = "2AMB";
+          try {
+            var p = await transport(hosts[j] + "/youtubei/v1/player?prettyPrint=false", JSON.stringify(body), signal, Math.min(2500, remaining));
+            aborted(signal);
+            var v = normalize(p, id);
+            if (usable(v)) { v.__src = "innertube"; return v; }
+          } catch (e) { aborted(signal); }
+        }
+      }
+      throw new Error("提供JSから再生できるストリームが取得できませんでした");
+    } finally { if (!suppliedTransport) transport.dispose(); }
+  }
+  async function resolve(id, signal, first, fallback) {
+    aborted(signal);
+    try {
+      var v = await first(id, signal);
+      aborted(signal);
+      if (!usable(v)) throw new Error("再生できるストリームがありません");
+      return v;
+    } catch (e) {
+      aborted(signal);
+      if (e && e.name === "AbortError") throw e;
+      var alternative = await fallback(id, signal);
+      aborted(signal);
+      if (!usable(alternative)) throw new Error("NKDLPでも再生できるストリームが取得できませんでした");
+      return alternative;
+    }
+  }
+  root.NKStream = { primary: primary, resolve: resolve, usable: usable };
+})(globalThis);
+
+</script>
+<script>
+/* quiet-salad Worker のチャンネル応答を NKYS の表示形式へ変換する。 */
+(function (root) {
+  "use strict";
+
+  function number(value) {
+    if (typeof value === "number") return isFinite(value) ? value : 0;
+    var source = String(value == null ? "" : value).replace(/[,\s]/g, "");
+    var match = source.match(/([\d.]+)(億|万|[KkMmBb])?/);
+    if (!match) return 0;
+    var unit = match[2] || "";
+    var multiplier = unit === "億" ? 1e8 : unit === "万" ? 1e4 :
+      /[Kk]/.test(unit) ? 1e3 : /[Mm]/.test(unit) ? 1e6 : /[Bb]/.test(unit) ? 1e9 : 1;
+    return Math.round(parseFloat(match[1]) * multiplier) || 0;
+  }
+
+  function duration(value) {
+    if (typeof value === "number") return Math.max(0, value);
+    var text = String(value || "").trim();
+    if (!text) return 0;
+    if (/^\d+(\.\d+)?$/.test(text)) return Number(text);
+    var parts = text.split(":").map(function (part) { return parseInt(part, 10) || 0; });
+    if (parts.length < 2 || parts.length > 3) return 0;
+    return parts.reduce(function (total, part) { return total * 60 + part; }, 0);
+  }
+
+  function images(value) {
+    if (!value) return [];
+    var list = Array.isArray(value) ? value : [value];
+    return list.map(function (item) {
+      if (!item) return null;
+      if (typeof item === "string") return { url: item };
+      return item.url ? item : null;
+    }).filter(Boolean);
+  }
+
+  function list(data, tab) {
+    if (!data || typeof data !== "object") return [];
+    var keys = tab === "playlists" ? ["playlists"] :
+      tab === "shorts" ? ["shorts"] :
+      tab === "live" ? ["live", "streams"] : ["videos", "latestVideos"];
+    for (var i = 0; i < keys.length; i++) {
+      if (Array.isArray(data[keys[i]])) return data[keys[i]];
+    }
+    if (!tab) {
+      var fallback = ["shorts", "live", "streams", "contents", "items", "results"];
+      for (var j = 0; j < fallback.length; j++) {
+        if (Array.isArray(data[fallback[j]])) return data[fallback[j]];
+      }
+    }
+    return [];
+  }
+
+  function video(item, channel, tab) {
+    if (!item || typeof item !== "object") return null;
+    var id = item.videoId || item.id;
+    if (!/^[\w-]{11}$/.test(String(id || ""))) return null;
+    if (/^(playlist|channel|mix)$/i.test(String(item.type || ""))) return null;
+    var thumbnails = images(item.videoThumbnails || item.thumbnails || item.thumbnail);
+    var itemAuthor = String(item.channelName || item.author || "");
+    if (/回視聴|views?/i.test(itemAuthor)) itemAuthor = "";
+    var short = tab === "shorts" || !!item.isShort || /short/i.test(String(item.type || ""));
+    return {
+      type: "video",
+      videoId: String(id),
+      title: item.title || "",
+      author: itemAuthor || (channel && (channel.author || channel.title)) || "",
+      authorId: item.authorId || item.channelId || (channel && (channel.authorId || channel.channelId)) || "",
+      authorThumbnails: images(item.authorThumbnails || (channel && (channel.authorThumbnails || channel.avatar))),
+      lengthSeconds: number(item.lengthSeconds || item.duration) || duration(item.lengthText),
+      viewCount: number(item.viewCount != null ? item.viewCount : item.views) || number(item.viewCountText),
+      viewCountText: item.viewCountText || "",
+      published: number(item.published),
+      publishedText: item.publishedText || item.uploadedDate || "",
+      isShort: short,
+      liveNow: !!(item.liveNow || item.isLiveNow || item.isLive || item.live),
+      __thumb: thumbnails.length ? thumbnails[thumbnails.length - 1].url : "",
+      __src: "worker"
+    };
+  }
+
+  function videos(data, tab) {
+    return list(data, tab).map(function (item) { return video(item, data, tab); }).filter(Boolean);
+  }
+
+  function channel(data, requestedId) {
+    if (!data || typeof data !== "object") return null;
+    var avatars = images(data.authorThumbnails || data.avatar || data.avatars || data.thumbnails);
+    var banners = images(data.authorBanners || data.banner || data.banners);
+    return {
+      author: data.author || data.title || data.name || "",
+      authorId: data.authorId || data.channelId || requestedId || "",
+      authorHandle: data.authorHandle || data.handle || "",
+      subscriberText: data.subscriberText || "",
+      subCount: number(data.subCount != null ? data.subCount : data.subscriberCount) || number(data.subscriberText),
+      videoCountText: data.videoCountText || "",
+      videoCount: number(data.videoCount) || number(data.videoCountText),
+      description: data.description || "",
+      authorVerified: !!(data.authorVerified || data.verified),
+      authorThumbnails: avatars,
+      authorBanners: banners,
+      channelUrl: data.channelUrl || data.vanityUrl || ""
+    };
+  }
+
+  function playlist(item, channelData) {
+    if (!item || typeof item !== "object") return null;
+    var id = item.playlistId || item.id;
+    if (!id) return null;
+    var thumbnails = images(item.thumbnails || item.thumbnail);
+    return {
+      playlistId: id,
+      title: item.title || "再生リスト",
+      videoCount: number(item.videoCount),
+      author: item.author || (channelData && (channelData.author || channelData.title)) || "",
+      authorId: item.authorId || (channelData && (channelData.authorId || channelData.channelId)) || "",
+      thumbnail: item.thumbnail || "",
+      thumbnails: thumbnails,
+      videos: []
+    };
+  }
+
+  function hasMore(data, tab, itemCount) {
+    var key = tab === "playlists" ? "playlistsHasMore" : tab === "shorts" ? "shortsHasMore" : tab === "live" ? "liveHasMore" : "videosHasMore";
+    if (data && typeof data[key] === "boolean") return data[key];
+    return !!itemCount;
+  }
+
+  root.NKChannel = { number: number, duration: duration, images: images, list: list, video: video, videos: videos, channel: channel, playlist: playlist, hasMore: hasMore };
+})(typeof globalThis !== "undefined" ? globalThis : window);
+
+</script>
 <script>
 /* 古いブラウザ(IE11 / 旧Edge / 旧Chrome)向け: 不足機能があるときだけ補助スクリプトを同期読み込み  */
 (function(){
@@ -14024,5 +14286,49 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
   document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});
 })();
 </script>
+<style id="nkys-video-appearance">
+/* Reference images inform video presentation only; preserve the original site UI. */
+:root{--video-card-radius:8px;--video-thumb-radius:8px;--video-meta-gap:10px;--video-panel:var(--sia-card,var(--bg-elev));--video-border:var(--sia-bd,var(--line))}
+.grid>.card{background:var(--video-panel)!important;border:1px solid var(--video-border)!important;border-radius:var(--video-card-radius)!important;overflow:hidden;min-width:0;padding-bottom:16px!important}
+.grid>.card>.thumb{aspect-ratio:16/9;height:auto;border-radius:var(--video-thumb-radius) var(--video-thumb-radius) 0 0!important}
+.grid>.card>.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.grid>.card .meta{display:grid!important;grid-template-columns:26px minmax(0,1fr)!important;gap:7px var(--video-meta-gap)!important;margin-top:14px!important;padding:0 16px!important}
+.grid>.card .meta>div{display:contents!important}
+.grid>.card .mtitle{grid-column:1/-1!important;grid-row:1!important;font-size:18px!important;line-height:1.45!important;font-weight:700!important;letter-spacing:0!important;min-height:0!important;padding-right:24px!important;display:-webkit-box;-webkit-line-clamp:3!important;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.grid>.card .meta>img.author-av{grid-column:1!important;grid-row:2!important;width:26px!important;height:26px!important;object-fit:cover;border-radius:50%!important;margin:0!important}
+.grid>.card .mtitle+.msub{grid-column:2!important;grid-row:2!important;font-size:14px!important;line-height:26px!important;color:var(--fg)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.grid>.card .mtitle+.msub+.msub{grid-column:1/-1!important;grid-row:3!important;font-size:13px!important;line-height:1.5!important;color:var(--fg-dim)!important;margin-top:0!important}
+.grid>.card .dur{font-size:12px;border-radius:3px}
+#playerWrap{border-radius:var(--video-thumb-radius)!important}
+#playerWrap.theater,body.theater #playerWrap{border-radius:0!important}
+#vtitle{font-size:24px!important;line-height:1.4!important;font-weight:700;letter-spacing:0!important;overflow-wrap:anywhere}
+.rel-item{gap:12px!important;margin-bottom:12px!important;min-width:0}
+.rel-item>.thumb{border-radius:4px!important;aspect-ratio:16/9;height:auto}
+.rel-item>div:not(.thumb){min-width:0}
+.rel-item .mtitle{font-size:15px!important;line-height:1.4!important;font-weight:600!important;letter-spacing:0!important;-webkit-line-clamp:2!important;overflow-wrap:anywhere}
+.rel-item .msub{font-size:12px!important;line-height:1.5!important}
+@media(max-width:840px){.grid>.card .meta{padding:0 12px!important}.grid>.card .mtitle{font-size:16px!important;-webkit-line-clamp:3!important}#vtitle{font-size:20px!important}.rel-item .mtitle{font-size:14px!important}}
+</style>
+<style id="nkys-channel-appearance">
+/* Channel presentation only: leave the banner, profile, tabs, actions and data logic intact. */
+.chPage{--channel-feature-panel:var(--bg-elev);--channel-feature-radius:8px}
+.chPage .chBanner{border-radius:8px!important}
+.chPage .chName{letter-spacing:0!important}
+.chPage .chTabs{gap:24px!important}
+.chPage .chTab{letter-spacing:0!important}
+.chPage .chFeatured{margin:24px 0 32px!important}
+.chPage .chFeatured .fLabel{display:block!important;font-size:12px!important;letter-spacing:0!important;color:var(--fg-dim);margin-bottom:8px!important}
+.chPage .chFeatured .fBox{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr)!important;gap:0!important;align-items:stretch!important;background:var(--channel-feature-panel)!important;border:1px solid var(--line)!important;border-radius:var(--channel-feature-radius)!important;overflow:hidden;padding:0!important;box-shadow:none!important}
+.chPage .chFeatured .fThumb{aspect-ratio:16/9!important;position:relative;border-radius:0!important;overflow:hidden}
+.chPage .chFeatured .fThumb img{display:block;width:100%;height:100%;object-fit:cover}
+.chPage .chFeatured .fPlay{display:grid!important}
+.chPage .chFeatured .fBody{padding:20px 24px!important;gap:10px!important;min-width:0;display:flex;flex-direction:column}
+.chPage .chFeatured .fTag{display:block!important;font-size:12px!important;color:var(--brand)!important;font-weight:700}
+.chPage .chFeatured .fTitle{font-size:26px!important;line-height:1.35!important;font-weight:700!important;letter-spacing:0!important;display:-webkit-box;-webkit-line-clamp:3!important;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.chPage .chFeatured .fMeta{font-size:13px!important;line-height:1.5;color:var(--fg-dim)}
+.chPage .chFeatured .fWatch{display:block!important;margin-top:auto!important;align-self:flex-end;font-size:14px!important}
+@media(max-width:1100px){.chPage .chFeatured .fTitle{font-size:22px!important}.chPage .chFeatured .fBody{padding:16px!important}}
+@media(max-width:720px){.chPage .chFeatured .fBox{grid-template-columns:1fr!important}.chPage .chFeatured .fTitle{font-size:20px!important}.chPage .chFeatured .fBody{gap:10px!important}.chPage .chFeatured .fWatch{margin-top:12px!important}.chPage .chTabs{gap:20px!important}}
+</style>
 </body>
 </html>
