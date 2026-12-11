@@ -2375,46 +2375,45 @@ header,header.scrolled{background:rgba(15,15,15,.62) !important;-webkit-backdrop
 :root[data-theme="light"] .searchbox .sfield input{color:#0f0f0f !important}
 :root[data-theme="light"] .searchbox button.sbtn:hover,:root[data-theme="light"] .searchbox .voice-search:hover{background:#f0f0f0 !important}
 
-/* ===== Shorts UI (clean) ===== */
-:root{--sx-accent:#ff3d6e}
+/* ===== Shorts UI: modeled on YouTube Shorts (rail / channel row / solid subscribe pill / red progress) ===== */
 body.is-shorts #shortsView .short{height:calc(100dvh - var(--hdr));display:grid;place-items:center}
-body.is-shorts #shortsView .short .sh-stage{height:calc(100dvh - var(--hdr) - 24px) !important;max-height:none !important;width:auto !important;aspect-ratio:9/16;max-width:min(calc((100dvh - var(--hdr) - 24px) * 9 / 16),calc(100vw - 160px)) !important;border-radius:16px !important;overflow:hidden;background:#000;box-shadow:0 18px 50px -18px rgba(0,0,0,.7) !important;margin:0 !important}
-/* 下部: 下から黒のグラデーションで文字を読ませる（箱は付けない） */
-body.is-shorts #shortsView .short .sh-overlay{left:0 !important;right:0 !important;bottom:0 !important;width:auto !important;padding:72px 76px 22px 16px !important;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.4) 55%,rgba(0,0,0,0) 100%) !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);max-height:none}
-body.is-shorts #shortsView .short .sh-owner{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-body.is-shorts #shortsView .short .sh-owner img.author-av{width:32px !important;height:32px !important;border-radius:50%;box-shadow:none}
-body.is-shorts #shortsView .short .sh-name{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.is-shorts #shortsView .short .sh-sub{height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;font-size:12px;font-weight:600;flex:none}
-body.is-shorts #shortsView .short .sh-title{font-size:14px;font-weight:500;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-body.is-shorts #shortsView .short .sh-desc{display:none}
-body.is-shorts #shortsView .short .sh-views{display:block !important;background:none !important;padding:0 !important;border:0 !important}
-body.is-shorts #shortsView .short .sh-views{margin-top:6px;font-size:12px;color:rgba(255,255,255,.8)}
-/* 右側: 縦に並んだアイコンだけ（カプセルの箱は付けない） */
-body.is-shorts #shortsView .short .sh-side{position:absolute !important;right:10px !important;top:50% !important;bottom:auto !important;transform:translateY(-50%);display:flex !important;flex-direction:column;align-items:center;gap:16px;background:none !important;border:0 !important;padding:0 !important;box-shadow:none !important;opacity:1 !important;pointer-events:auto}
+body.is-shorts #shortsView .short .sh-stage{height:calc(100dvh - var(--hdr) - 16px) !important;max-height:none !important;width:auto !important;aspect-ratio:9/16;max-width:min(calc((100dvh - var(--hdr) - 16px) * 9 / 16),calc(100vw - 190px)) !important;border-radius:12px !important;overflow:hidden;background:#000;box-shadow:none !important;margin:0 !important}
+/* bottom info: channel row, subscribe pill, title (YouTube-like) */
+body.is-shorts #shortsView .short .sh-overlay{left:0 !important;right:0 !important;bottom:0 !important;width:auto !important;padding:90px 80px 26px 14px !important;background:linear-gradient(to top,rgba(0,0,0,.6) 0%,rgba(0,0,0,0) 100%) !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;color:#fff;text-shadow:none;max-height:none}
+body.is-shorts #shortsView .short .sh-owner{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+body.is-shorts #shortsView .short .sh-owner img.author-av{width:36px !important;height:36px !important;border-radius:50%;box-shadow:none}
+body.is-shorts #shortsView .short .sh-name{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+body.is-shorts #shortsView .short .sh-sub{height:36px;padding:0 14px;border-radius:18px;border:0;background:#272727 !important;color:#f1f1f1 !important;font-size:14px;font-weight:600;flex:none}
+body.is-shorts #shortsView .short .sh-sub:hover{background:#3a3a3a}
+body.is-shorts #shortsView .short .sh-title{font-size:15px;font-weight:400;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#fff}
+body.is-shorts #shortsView .short .sh-desc,body.is-shorts #shortsView .short .sh-views{display:none !important}
+/* right rail: round icon buttons with counts beneath (YouTube-like) */
+body.is-shorts #shortsView .short .sh-side{position:absolute !important;right:8px !important;top:50% !important;bottom:auto !important;transform:translateY(-50%);display:flex !important;flex-direction:column;align-items:center;gap:14px;background:none !important;border:0 !important;padding:0 !important;box-shadow:none !important;opacity:1 !important;pointer-events:auto}
 body.is-shorts #shortsView .short .sh-actwrap{display:flex;flex-direction:column;align-items:center;gap:4px}
-body.is-shorts #shortsView .short .sh-act{width:44px !important;height:44px !important;border-radius:50%;border:0;background:rgba(0,0,0,.35) !important;color:#fff;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;transition:transform .15s,background .15s}
-body.is-shorts #shortsView .short .sh-act:hover{background:rgba(0,0,0,.5) !important}
+body.is-shorts #shortsView .short .sh-act{width:48px !important;height:48px !important;border-radius:50%;border:0;background:#272727 !important;color:#f1f1f1;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;transition:background .15s,transform .12s}
+body.is-shorts #shortsView .short .sh-act:hover{background:#3a3a3a !important}
 body.is-shorts #shortsView .short .sh-act:active{transform:scale(.92)}
-body.is-shorts #shortsView .short .sh-act.sh-like.on{background:var(--sx-accent) !important}
-body.is-shorts #shortsView .short .sh-act svg{width:22px;height:22px}
-body.is-shorts #shortsView .short .sh-cnt{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-/* 下端: 細い進捗線 */
+body.is-shorts #shortsView .short .sh-act.sh-like.on{background:#272727 !important;color:#ff0033}
+body.is-shorts #shortsView .short .sh-act.sh-like.on svg{fill:#ff0033}
+body.is-shorts #shortsView .short .sh-act svg{width:24px;height:24px}
+body.is-shorts #shortsView .short .sh-cnt{font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* bottom progress: thin red line like YouTube */
 body.is-shorts #shortsView .short .sh-prog{left:0 !important;right:0 !important;bottom:0 !important}
-body.is-shorts #shortsView .short .sh-track{height:2px !important;border-radius:0;background:rgba(255,255,255,.28)}
-body.is-shorts #shortsView .short .sh-track i{background:#fff !important;border-radius:0}
-body.is-shorts #shortsView .short .sh-knob{background:#fff;box-shadow:none}
-body.is-shorts #shortsView .short .sh-time{left:auto !important;right:12px !important;bottom:12px !important;font-size:11px;font-weight:600;color:rgba(255,255,255,.85);background:none !important;backdrop-filter:none !important;padding:0}
-/* 上部: 小さな丸いボタン */
-body.is-shorts #shortsView .short .sh-mute,body.is-shorts #shortsView .short .sh-full{top:10px !important;width:36px !important;height:36px !important;border-radius:50%;border:0;background:rgba(0,0,0,.35) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+body.is-shorts #shortsView .short .sh-track{height:3px !important;border-radius:0;background:rgba(255,255,255,.3)}
+body.is-shorts #shortsView .short .sh-track i{background:#ff0033 !important;border-radius:0}
+body.is-shorts #shortsView .short .sh-knob{background:#ff0033;box-shadow:none}
+body.is-shorts #shortsView .short .sh-time{display:none !important}
+/* top corner controls: small, unobtrusive */
+body.is-shorts #shortsView .short .sh-mute,body.is-shorts #shortsView .short .sh-full{top:10px !important;width:36px !important;height:36px !important;border-radius:50%;border:0;background:rgba(0,0,0,.4) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 body.is-shorts #shortsView .short .sh-mute{right:10px !important}
 body.is-shorts #shortsView .short .sh-full{right:54px !important}
-body.is-shorts #shortsView .short .sh-modesw{top:10px !important;left:10px !important;right:auto !important;padding:3px;border-radius:999px;background:rgba(0,0,0,.35) !important;border:0;backdrop-filter:none !important}
+body.is-shorts #shortsView .short .sh-modesw{top:10px !important;left:10px !important;right:auto !important;padding:3px;border-radius:999px;background:rgba(0,0,0,.4) !important;border:0;backdrop-filter:none !important}
 body.is-shorts #shortsView .short .sh-modesw button.on{background:#fff;color:#0f0f0f}
 @media (max-width:720px){
-  body.is-shorts #shortsView .short .sh-stage{width:100% !important;max-width:none !important;height:100% !important;border-radius:0 !important;box-shadow:none !important}
-  body.is-shorts #shortsView .short .sh-overlay{padding:64px 72px 18px 14px !important}
-  body.is-shorts #shortsView .short .sh-side{right:8px !important;gap:14px}
-  body.is-shorts #shortsView .short .sh-act{width:42px !important;height:42px !important}
+  body.is-shorts #shortsView .short .sh-stage{width:100% !important;max-width:none !important;height:100% !important;border-radius:0 !important}
+  body.is-shorts #shortsView .short .sh-overlay{padding:80px 76px 20px 12px !important}
+  body.is-shorts #shortsView .short .sh-side{right:6px !important;gap:12px}
+  body.is-shorts #shortsView .short .sh-act{width:44px !important;height:44px !important}
 }
 </style>
 <body>
