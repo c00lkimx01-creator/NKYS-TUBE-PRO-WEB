@@ -5327,13 +5327,13 @@ function chanIdOf(v) {
 var hasStreams = function (v) { return !!(v && ((v.formatStreams && v.formatStreams.length) || (v.adaptiveFormats && v.adaptiveFormats.length) || v.hlsUrl)); };
 /* ---------------- images ---------------- */
 /* サムネは i.ytimg.com を直接使う（Invidious 経由より圧倒的に速い）。
-   size: "m"=mqdefault(リスト/棚用・軽量) / "h"=hqdefault(グリッド用) */
+   size: "m"=hqdefault(リスト/棚用) / "h"=maxresdefault(グリッド用・高画質。無い動画は画像エラー時に既存のフォールバックで hq720 → hqdefault へ切替) */
 function thumbUrl(v, size) {
     var id = v.videoId || v.id;
     if (!id && v.__thumb)
         return v.__thumb;
     if (id && /^[\w-]{11}$/.test(id)) {
-        return "https://i.ytimg.com/vi/" + id + "/" + (size === "m" ? "mqdefault" : "hqdefault") + ".jpg";
+        return "https://i.ytimg.com/vi/" + id + "/" + (size === "m" ? "hqdefault" : "maxresdefault") + ".jpg";
     }
     var t = v.videoThumbnails || v.thumbnails;
     if (Array.isArray(t) && t.length) {
@@ -6831,7 +6831,7 @@ function videoCard(v, mode, idx) {
             '<div class="meta">' + (mode === "list" ? "" : av) + "<div style=\"min-width:0;flex:1\">" +
             '<div class="mtitle">' + esc(v.title) + "</div>" +
             channel +
-            '<div class="msub">' + (v.viewCount ? fmtNum(v.viewCount) + (mode === "rel" ? " " : "回視聴・") : "") + (v.streamed && !live ? "配信済み・" : "") + esc(String(v.publishedText || ago(v.published) || "").replace(/^配信済み[・ ]?/, "")) + "</div>" +
+            '<div class="msub">' + (v.viewCount ? fmtNum(v.viewCount) + (mode === "rel" ? " " : "回視聴・") : (mode === "rel" ? "" : "視聴回数不明・")) + (v.streamed && !live ? "配信済み・" : "") + esc(String(v.publishedText || ago(v.published) || "").replace(/^配信済み[・ ]?/, "")) + "</div>" +
             desc +
             "</div>" +
             '<button class="card-more" type="button" aria-label="その他" title="その他"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button></div>';
@@ -7595,13 +7595,14 @@ var searchMore = null;
 var searchDisplayedByQuery = new Map();
 function pageSearch(q, page) {
     return __awaiter(this, void 0, void 0, function () {
+        var filterMode = "all";
         function loadNext() {
             return __awaiter(this, void 0, void 0, function () {
                 var g, fresh, attempts, reachedEnd, nextPage, more, e_12;
                 return __generator(this, function (_a) {
                     switch (_a.label) {
                         case 0:
-                            if (busy || done)
+                            if (busy || done || filterMode === "shorts" || filterMode === "channels")
                                 return [2 /*return*/];
                             busy = true;
                             g = ghostList(4);
@@ -7674,6 +7675,9 @@ function pageSearch(q, page) {
                     if (cq0)
                         cq0.hidden = !q;
                     page = Math.max(1, parseInt(page, 10) || 1);
+                    filterMode = new URLSearchParams(currentSearch()).get("filter") || "all";
+                    if (["all", "videos", "shorts", "channels"].indexOf(filterMode) < 0)
+                        filterMode = "all";
                     signal = nav.abort.signal;
                     v0 = view();
                     v0.innerHTML = "";
@@ -7682,13 +7686,13 @@ function pageSearch(q, page) {
                     gCh = ghostChannels(2);
                     gList = ghostList(8);
                     if (page === 1) {
-                        v0.appendChild(gShelf);
-                        v0.appendChild(gCh);
+                        if (filterMode === "all" || filterMode === "shorts") v0.appendChild(gShelf);
+                        if (filterMode === "all" || filterMode === "channels") v0.appendChild(gCh);
                     }
-                    v0.appendChild(gList);
-                    pVideos = searchVideos(q, page, signal);
-                    pChannels = page === 1 ? searchChannels(q, signal) : Promise.resolve([]);
-                    pShorts = page === 1 ? searchShorts(q, signal) : Promise.resolve([]);
+                    if (filterMode === "all" || filterMode === "videos") v0.appendChild(gList);
+                    pVideos = (filterMode === "all" || filterMode === "videos") ? searchVideos(q, page, signal) : Promise.resolve([]);
+                    pChannels = (page === 1 && (filterMode === "all" || filterMode === "channels")) ? searchChannels(q, signal) : Promise.resolve([]);
+                    pShorts = (page === 1 && (filterMode === "all" || filterMode === "shorts")) ? searchShorts(q, signal) : Promise.resolve([]);
                     _a.label = 1;
                 case 1:
                     _a.trys.push([1, 3, , 4]);
@@ -7724,6 +7728,36 @@ function pageSearch(q, page) {
                     layout.appendChild(mainColumn);
                     layout.appendChild(sideColumn);
                     v0.appendChild(layout);
+                    var filterBtns = {};
+                    var applyFilter = function () {
+                        var showSec = function (node, on) { if (node) node.style.display = on ? "" : "none"; };
+                        var inVid = filterMode === "all" || filterMode === "videos";
+                        showSec(shelfSlot, filterMode === "all" || filterMode === "shorts");
+                        showSec(chSlot, filterMode === "all" || filterMode === "channels");
+                        showSec(listBox, inVid);
+                        showSec(pager, inVid);
+                        showSec(sentinel, inVid);
+                        Object.keys(filterBtns).forEach(function (k) { filterBtns[k].classList.toggle("on", k === filterMode); });
+                    };
+                    var filterBar = el("div", "sfilter-bar");
+                    var filterToggle = el("button", "sfilter-toggle");
+                    filterToggle.type = "button";
+                    filterToggle.setAttribute("aria-haspopup", "true");
+                    filterToggle.innerHTML = '<span>フィルタ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M16 7h5M3 17h5M12 17h9"/><circle cx="14" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+                    var filterMenu = el("div", "sfilter-menu");
+                    filterMenu.hidden = true;
+                    [["all", "すべて"], ["videos", "動画"], ["shorts", "ショート"], ["channels", "チャンネル"]].forEach(function (f) {
+                        var b = el("button", "sfilter-item", f[1]);
+                        b.type = "button";
+                        b.onclick = function () { filterMenu.hidden = true; var sp2 = new URLSearchParams(currentSearch()); if (f[0] === "all") sp2.delete("filter"); else sp2.set("filter", f[0]); sp2.delete("page"); go(currentPath() + "?" + sp2.toString(), true); };
+                        filterBtns[f[0]] = b;
+                        filterMenu.appendChild(b);
+                    });
+                    filterToggle.onclick = function (e) { e.stopPropagation(); filterMenu.hidden = !filterMenu.hidden; };
+                    document.addEventListener("click", function () { filterMenu.hidden = true; }, { signal: signal });
+                    filterBar.appendChild(filterToggle);
+                    filterBar.appendChild(filterMenu);
+                    v0.insertBefore(filterBar, layout);
                     shelfSlot = el("div"), chSlot = el("div");
                     if (page === 1) {
                         spotlight = searchSpotlight(q, videos);
@@ -7744,6 +7778,7 @@ function pageSearch(q, page) {
                     pager.appendChild(btnNext);
                     mainColumn.appendChild(sentinel);
                     mainColumn.appendChild(pager);
+                    applyFilter();
                     cur = page, busy = false, done = false;
                     displayedIds = new Set(videos.map(function (v) { return vidOf(v); }).filter(Boolean));
                     searchMore = loadNext;
@@ -7754,18 +7789,18 @@ function pageSearch(q, page) {
                     signal.addEventListener("abort", function () { return io.disconnect(); }, { once: true });
                     /* 遅れて届いたショート / チャンネルを差し込む */
                     pShorts.then(function (sh) { if (!signal.aborted && sh.length)
-                        shelfSlot.replaceWith(shortsShelf(sh, q));
+                        { shelfSlot.appendChild(shortsShelf(sh, q)); applyFilter(); }
                     else
-                        shelfSlot.remove(); }).catch(function () { return shelfSlot.remove(); });
+                        applyFilter(); }).catch(function () { return applyFilter(); });
                     pChannels.then(function (ch) {
                         if (signal.aborted)
                             return;
                         if (!ch.length)
-                            return chSlot.remove();
+                            return applyFilter();
                         var wrap = el("div");
                         ch.slice(0, 3).forEach(function (c) { return wrap.appendChild(channelCard(c)); });
-                        chSlot.replaceWith(wrap);
-                    }).catch(function () { return chSlot.remove(); });
+                        chSlot.appendChild(wrap); applyFilter();
+                    }).catch(function () { return applyFilter(); });
                     return [2 /*return*/];
             }
         });
@@ -7929,7 +7964,7 @@ function pageWatch(id, startAt) {
                     apiName = function (src) { return ({ innertube: "提供JS (INNERTUBE)", nkdlp: "NKDLP API", omada: "INVIDIOUS", invidious: "INVIDIOUS", piped: "PIPED", worker: "WORKER", niv: "INVIDIOUS", siatube: "SIATUBE", yta: "YTAPI" })[src] || "不明"; };
                     streamSource = mode0 === "nocookie-ui" ? "YOUTUBE NOCOOKIE" : streams.some(function (s) { return s.lazy; }) ? "外部API" : streams.length ? apiName(v.__streamSource || v.__src) : (mode0 === "edu" ? "YOUTUBE EDUCATION" : "YOUTUBE NOCOOKIE");
                     infoSource = apiName(v.__infoSource || v.__src || (sia ? "siatube" : "unknown"));
-                    $("#desc").outerHTML = "<div id=\"desc\"><div class=\"desc-top\"><b>".concat(fmtNum(v.viewCount), "\u56DE\u8996\u8074\u30FB").concat(esc(v.publishedText || ago(v.published)), "</b><div class=\"desc-sources\"><span id=\"infoApiBadge\">\u60C5\u5831API: ").concat(infoSource, "</span><span id=\"streamApiBadge\">\u30B9\u30C8\u30EA\u30FC\u30E0API: ").concat(streamSource, "</span></div></div><div class=\"desc-body\">").concat(v.description ? descriptionHtml(v.description) : '<span class="nk-muted">概要欄を読み込み中…</span>', "</div><button type=\"button\" class=\"desc-more\" aria-expanded=\"false\">\u3082\u3063\u3068\u898B\u308B</button></div>");
+                    $("#desc").outerHTML = "<div id=\"desc\"><div class=\"desc-top\"><b>".concat(v.viewCount ? fmtNum(v.viewCount) + "\u56DE\u8996\u8074\u30FB" : "\u8996\u8074\u56DE\u6570\u4E0D\u660E\u30FB").concat(esc(v.publishedText || ago(v.published)), "</b><div class=\"desc-sources\"><span id=\"infoApiBadge\">\u60C5\u5831API: ").concat(infoSource, "</span><span id=\"streamApiBadge\">\u30B9\u30C8\u30EA\u30FC\u30E0API: ").concat(streamSource, "</span></div></div><div class=\"desc-body\">").concat(v.description ? descriptionHtml(v.description) : '<span class="nk-muted">概要欄を読み込み中…</span>', "</div><button type=\"button\" class=\"desc-more\" aria-expanded=\"false\">\u3082\u3063\u3068\u898B\u308B</button></div>");
                     $("#commentHead").innerHTML = "<span>".concat(fmtNum(v.commentCount || 0), " \u4EF6\u306E\u30B3\u30E1\u30F3\u30C8</span>");
                     window.__nkysStreams = streams;
                     window.__nkysVideo = v;
@@ -14329,6 +14364,69 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
 .chPage .chFeatured .fWatch{display:block!important;margin-top:auto!important;align-self:flex-end;font-size:14px!important}
 @media(max-width:1100px){.chPage .chFeatured .fTitle{font-size:22px!important}.chPage .chFeatured .fBody{padding:16px!important}}
 @media(max-width:720px){.chPage .chFeatured .fBox{grid-template-columns:1fr!important}.chPage .chFeatured .fTitle{font-size:20px!important}.chPage .chFeatured .fBody{gap:10px!important}.chPage .chFeatured .fWatch{margin-top:12px!important}.chPage .chTabs{gap:20px!important}}
+</style>
+<style id="nkys-siatube-look">
+/* siatube風の見た目調整: フォント・文字サイズ・カード・Shortsカードを動画と揃える。サイドバーの構造は変更しない */
+:root{
+  --sia-font:"Noto Sans Mono CJK JP","Noto Sans JP","Roboto Mono",Consolas,monospace;
+  --sia-card:#181818;--sia-bd:#303030;--sia-r:8px;
+}
+:root[data-theme="light"]{--sia-card:#fff;--sia-bd:#e3e3e3}
+html,body,button,input,textarea,select{font-family:var(--sia-font)!important}
+
+/* 動画カード: タイトル16px / チャンネル名13px / 視聴数12px */
+.grid>.card{border-radius:var(--sia-r)!important}
+.grid>.card>.thumb{border-radius:var(--sia-r) var(--sia-r) 0 0!important}
+.grid>.card .mtitle,.list-item .mtitle,.rel-item .mtitle,.searchResultsMain .mtitle{font-size:16px!important;font-weight:600!important;line-height:1.4!important;letter-spacing:0!important}
+.grid>.card .mtitle+.msub{font-size:13px!important;font-weight:400!important;line-height:22px!important;color:var(--fg)!important}
+.grid>.card .mtitle+.msub+.msub{font-size:12px!important;font-weight:400!important;color:var(--fg-dim)!important}
+.rel-item .msub{font-size:12px!important}
+
+/* Shorts: 形状（9:16・幅）は元のまま、文字とカラーのみ画像に合わせる */
+.short-card .sc-info{padding:12px 0 0!important;margin-top:0!important;background:transparent!important}
+.short-card .sc-title{font-size:15px!important;font-weight:600!important;line-height:1.4!important;letter-spacing:0!important;color:var(--fg)!important;text-shadow:none!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.short-card .sc-views{font-size:12px!important;font-weight:400!important;color:var(--fg-dim)!important;text-shadow:none!important;margin-top:4px!important}
+</style>
+<style id="nkys-ui-polish">
+/* 検索欄のクリアボタン: 丸形・控えめな背景でアイコンを中央に */
+.searchbox .sfield .clear-q{width:28px!important;height:28px!important;min-width:28px;margin:0 10px 0 0!important;padding:0!important;align-self:center;flex:none;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.1)!important;color:var(--fg)!important;display:grid!important;place-items:center;cursor:pointer;transition:background .15s,transform .15s}
+.searchbox .sfield .clear-q:hover{background:rgba(255,255,255,.2)!important}
+.searchbox .sfield .clear-q:active{transform:scale(.92)}
+.searchbox .sfield .clear-q svg{width:16px!important;height:16px!important;fill:currentColor}
+.searchbox .sfield .clear-q[hidden]{display:none!important}
+:root[data-theme="light"] .searchbox .sfield .clear-q{background:rgba(0,0,0,.07)!important}
+:root[data-theme="light"] .searchbox .sfield .clear-q:hover{background:rgba(0,0,0,.14)!important}
+
+/* ゴーストスクリーン: 読み込み中もカードの枠・角丸を実際の表示に揃え、やわらかく明滅 */
+.skel{background:linear-gradient(90deg,#161616 0%,#242424 50%,#161616 100%)!important;background-size:200% 100%!important;animation:sh 1.6s ease-in-out infinite!important}
+:root[data-theme="light"] .skel{background:linear-gradient(90deg,#ececec 0%,#f6f6f6 50%,#ececec 100%)!important;background-size:200% 100%!important}
+.ghost-video-card{background:var(--sia-card);border:1px solid var(--sia-bd);border-radius:var(--sia-r);overflow:hidden;padding-bottom:14px}
+.ghost-video-card .ghost-video-thumb{border-radius:0!important}
+.ghost-video-card .ghost-video-meta{padding:12px 16px 0;margin-top:12px}
+.ghost-video-card .ghost-line{border-radius:4px}
+.ghost-row .g-thumb,.ghost-rel .gr-thumb{border-radius:var(--sia-r)!important}
+.ghost-short{border-radius:var(--sia-r)!important}
+.shorts-ghost .sg-frame{border-radius:var(--sia-r)!important}
+@media(prefers-reduced-motion:reduce){.skel{animation:none!important}}
+</style>
+<style id="nkys-search-filter">
+/* 検索結果の右上「フィルタ」ボタン（文字 + 設定アイコン）と項目メニュー */
+.sfilter-bar{position:relative;display:flex;justify-content:flex-end;padding:10px 0 6px;max-width:1540px}
+.sfilter-toggle{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:background .15s}
+.sfilter-toggle:hover{background:var(--bg-hover)}
+.sfilter-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.sfilter-toggle svg circle{fill:var(--bg);stroke:currentColor;stroke-width:2}
+.sfilter-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:50;min-width:180px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--bg-elev);border:1px solid var(--sia-bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sfilter-menu[hidden]{display:none}
+.sfilter-item{height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.sfilter-item:hover{background:var(--bg-hover)}
+.sfilter-item.on{font-weight:700;color:var(--brand)}
+</style>
+<style id="nkys-chips-edge">
+/* カテゴリ行（すべて・音楽…）を画面の端（サイドバー端〜右端）まで広げ、横スクロールも端まで届くようにする */
+@media (min-width:841px){
+  main > #chips{margin-left:-24px;margin-right:-24px;padding-left:24px;padding-right:24px;scroll-padding-left:24px;scroll-padding-right:24px}
+}
 </style>
 </body>
 </html>
