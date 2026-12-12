@@ -61,7 +61,7 @@
 })(window);
 
 </script>
-<script src="nkys-stream.js"></script>
+<script src="/nkys-stream.js" onerror="window.__nkysStreamLoadError='/nkys-stream.js の読み込みに失敗しました（404 またはネットワークエラー）'"></script>
 <script>
 /* quiet-salad Worker のチャンネル応答を NKYS の表示形式へ変換する。 */
 (function (root) {
@@ -4828,8 +4828,9 @@ async function nkdlpVideoRaw(id, signal) {
             : { ok: false, reason: reason, extra: extra || "", stage: stage || "", videoId: id, at: Date.now() };
     };
     if (!window.NKStream || !window.NKStream.nkdlpFetch) {
-        setLast(false, "nkys-stream.js が読み込まれていません", "", "load");
-        throw new Error("nkys-stream.js が読み込まれていません");
+        var loadMsg = window.__nkysStreamLoadError || "nkys-stream.js が読み込まれていません（スクリプトの読み込み自体は成功していません）";
+        setLast(false, loadMsg, "", "load");
+        throw new Error(loadMsg);
     }
     try {
         var body = await window.NKStream.nkdlpFetch(id, signal);
