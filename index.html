@@ -61,138 +61,7 @@
 })(window);
 
 </script>
-<script>
-/* Adapted from the supplied choco-yt Innertube client; no second UI is mounted. */
-(function (root) {
-  "use strict";
-  var hosts = ["https://www.googleapis.com", "https://youtubei.googleapis.com"];
-  var clients = [
-    { clientName: "ANDROID", clientVersion: "21.26.364", androidSdkVersion: 30, osName: "Android", osVersion: "11" },
-    { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30, osName: "Android", osVersion: "11" },
-    { clientName: "ANDROID", clientVersion: "20.10.38", osName: "Android", osVersion: "11" },
-    { clientName: "IOS", clientVersion: "21.26.3", deviceMake: "Apple", deviceModel: "iPhone17,5", osName: "iOS", osVersion: "26.0.0.23A344" },
-    { clientName: "ANDROID", clientVersion: "20.03.35", androidSdkVersion: 34, osName: "Android", osVersion: "14" },
-    { clientName: "IOS", clientVersion: "20.03.02", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.2.1.22C161" },
-    { clientName: "ANDROID", clientVersion: "21.26.364", androidSdkVersion: 30, osName: "Android", osVersion: "11" }
-  ];
-  function aborted(signal) {
-    if (signal && signal.aborted) throw new DOMException("動画取得を中断しました", "AbortError");
-  }
-  function usable(v) {
-    if (!v) return false;
-    if (v.hlsUrl) return true;
-    if ((v.formatStreams || []).some(function (f) { return f.url && /^video\//.test(f.type || "video/mp4"); })) return true;
-    var a = v.adaptiveFormats || [];
-    return a.some(function (f) { return f.url && /^video\//.test(f.type || ""); }) && a.some(function (f) { return f.url && /^audio\//.test(f.type || ""); });
-  }
-  // Like the supplied client, isolate the request origin with a sandboxed bridge.
-  // It does not bypass server access restrictions or decipher protected streams.
-  function createTransport() {
-    var frame = document.createElement("iframe"), pending = new Map(), counter = 0;
-    frame.hidden = true;
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.setAttribute("referrerpolicy", "no-referrer");
-    var readyResolve;
-    var ready = new Promise(function (resolve) { readyResolve = resolve; });
-    function receive(e) {
-      if (e.source !== frame.contentWindow || !e.data) return;
-      if (e.data.type === "NK_PRIMARY_READY") { readyResolve(); return; }
-      if (e.data.type !== "NK_PRIMARY_RESULT") return;
-      var job = pending.get(e.data.id);
-      if (!job) return;
-      job(e.data);
-    }
-    root.addEventListener("message", receive);
-    frame.srcdoc = '<!doctype html><meta name="referrer" content="no-referrer"><script>(' + function () {
-      window.addEventListener("message", async function (ev) {
-        var d = ev.data;
-        if (ev.source !== parent || !d || d.type !== "NK_PRIMARY_FETCH") return;
-        try {
-          var u = new URL(d.url);
-          if (u.protocol !== "https:" || !["www.googleapis.com", "youtubei.googleapis.com"].includes(u.hostname) || u.pathname !== "/youtubei/v1/player" || u.username || u.password) throw new Error("取得先が許可されていません");
-          var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, d.timeout);
-          try {
-            var r = await fetch(u.href, { method: "POST", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: d.body, signal: ctl.signal });
-            var text = await r.text();
-            parent.postMessage({ type: "NK_PRIMARY_RESULT", id: d.id, ok: r.ok, text: text }, "*");
-          } finally { clearTimeout(timer); }
-        } catch (_) { parent.postMessage({ type: "NK_PRIMARY_RESULT", id: d.id, ok: false }, "*"); }
-      });
-      parent.postMessage({ type: "NK_PRIMARY_READY" }, "*");
-    }.toString() + ')();<\/script>';
-    document.body.appendChild(frame);
-    function request(url, body, signal, timeout) {
-      return new Promise(function (resolve, reject) {
-        var id = ++counter;
-        function finish(error, result) {
-          clearTimeout(timer); pending.delete(id);
-          if (signal) signal.removeEventListener("abort", cancel);
-          if (error) reject(error); else resolve(result);
-        }
-        function cancel() { finish(new DOMException("動画取得を中断しました", "AbortError")); }
-        var timer = setTimeout(function () { finish(new Error("動画取得がタイムアウトしました")); }, timeout);
-        pending.set(id, function (d) {
-          if (!d.ok) { finish(new Error("提供JSの取得先から動画を取得できませんでした")); return; }
-          try { finish(null, JSON.parse(d.text)); } catch (_) { finish(new Error("動画の応答を読み取れませんでした")); }
-        });
-        if (signal) {
-          signal.addEventListener("abort", cancel, { once: true });
-          if (signal.aborted) { cancel(); return; }
-        }
-        ready.then(function () {
-          if (pending.has(id) && frame.contentWindow) frame.contentWindow.postMessage({ type: "NK_PRIMARY_FETCH", id: id, url: url, body: body, timeout: timeout }, "*");
-        });
-      });
-    }
-    request.dispose = function () {
-      pending.forEach(function (job) { job({ ok: false }); });
-      root.removeEventListener("message", receive); frame.remove();
-    };
-    return request;
-  }
-  async function primary(id, signal, normalize, suppliedTransport) {
-    if (!/^[A-Za-z0-9_-]{11}$/.test(String(id || ""))) throw new Error("動画IDが正しくありません");
-    aborted(signal);
-    var transport = suppliedTransport || createTransport(), deadline = Date.now() + 18000;
-    try {
-      for (var i = 0; i < clients.length; i++) {
-        for (var j = 0; j < hosts.length; j++) {
-          aborted(signal);
-          var remaining = deadline - Date.now();
-          if (remaining <= 0) throw new Error("提供JSでの動画取得がタイムアウトしました");
-          var body = { context: { client: Object.assign({}, clients[i], { hl: "ja", gl: "JP" }) }, videoId: id, contentCheckOk: true, racyCheckOk: true };
-          if (i < 4) body.params = "2AMB";
-          try {
-            var p = await transport(hosts[j] + "/youtubei/v1/player?prettyPrint=false", JSON.stringify(body), signal, Math.min(2500, remaining));
-            aborted(signal);
-            var v = normalize(p, id);
-            if (usable(v)) { v.__src = "innertube"; return v; }
-          } catch (e) { aborted(signal); }
-        }
-      }
-      throw new Error("提供JSから再生できるストリームが取得できませんでした");
-    } finally { if (!suppliedTransport) transport.dispose(); }
-  }
-  async function resolve(id, signal, first, fallback) {
-    aborted(signal);
-    try {
-      var v = await first(id, signal);
-      aborted(signal);
-      if (!usable(v)) throw new Error("再生できるストリームがありません");
-      return v;
-    } catch (e) {
-      aborted(signal);
-      if (e && e.name === "AbortError") throw e;
-      var alternative = await fallback(id, signal);
-      aborted(signal);
-      if (!usable(alternative)) throw new Error("NKDLPでも再生できるストリームが取得できませんでした");
-      return alternative;
-    }
-  }
-  root.NKStream = { primary: primary, resolve: resolve, usable: usable };
-})(globalThis);
-
-</script>
+<script src="nkys-stream.js"></script>
 <script>
 /* quiet-salad Worker のチャンネル応答を NKYS の表示形式へ変換する。 */
 (function (root) {
@@ -4953,77 +4822,35 @@ function nkdlpVideo(id, signal) {
     });
 }
 async function nkdlpVideoRaw(id, signal) {
-    var fail = function (reason, extra) {
-        window.__nkdlpLast = { ok: false, reason: reason, extra: extra || "", videoId: id, at: Date.now() };
-        return reason;
+    var setLast = function (ok, reason, extra, stage) {
+        window.__nkdlpLast = ok
+            ? { ok: true, reason: "", extra: "", videoId: id, at: Date.now(), count: ok.count }
+            : { ok: false, reason: reason, extra: extra || "", stage: stage || "", videoId: id, at: Date.now() };
     };
-    var last = "";
-    for (var attempt = 0; attempt < 2; attempt++) {
-        if (signal && signal.aborted)
-            break;
-        var ctl = new AbortController();
-        var timedOut = false;
-        var t = setTimeout(function () { timedOut = true; ctl.abort(); }, 45000);
-        var onAbort = function () { ctl.abort(); };
-        if (signal)
-            signal.addEventListener("abort", onAbort, { once: true });
-        var retryable = false;
-        try {
-            var r = await apiFetch(NKDLP_API + "/api/v1/stream/" + encodeURIComponent(id), { signal: ctl.signal, headers: { accept: "application/json" } }, 45000);
-            var txt = await r.text();
-            if (!r.ok) {
-                var em = "";
-                try {
-                    var ej = JSON.parse(txt);
-                    em = ej.error || ej.message || "";
-                }
-                catch (_) {
-                    em = txt.slice(0, 80);
-                }
-                last = fail("NKDLP が HTTP " + r.status + " を返しました", String(em));
-                retryable = r.status >= 500;
-            }
-            else {
-                var body = null;
-                try {
-                    body = JSON.parse(txt);
-                }
-                catch (_) { }
-                if (!body) {
-                    last = fail("NKDLP の応答が JSON ではありません", txt.slice(0, 80));
-                    retryable = true;
-                }
-                else {
-                    var d = nkdlpNormalize(body, id);
-                    if (d && hasStreams(d)) {
-                        window.__nkdlpLast = { ok: true, reason: "", extra: "", videoId: id, at: Date.now(), count: d.formatStreams.length + d.adaptiveFormats.length };
-                        return d;
-                    }
-                    last = fail("NKDLP の応答に再生できる形式がありません", String(body.error || body.message || ""));
-                    retryable = true;
-                }
-            }
-        }
-        catch (e) {
-            if (signal && signal.aborted)
-                last = fail("読み込みを中断しました");
-            else if (timedOut)
-                last = fail("NKDLP の応答がタイムアウトしました（45秒）");
-            else
-                last = fail("NKDLP に接続できません（通信エラー）", String(e && e.message || e));
-            retryable = !timedOut && !(signal && signal.aborted);
-        }
-        finally {
-            clearTimeout(t);
-            if (signal)
-                signal.removeEventListener("abort", onAbort);
-        }
-        if (!retryable)
-            break;
-        if (attempt < 1)
-            await new Promise(function (res) { setTimeout(res, 1000); });
+    if (!window.NKStream || !window.NKStream.nkdlpFetch) {
+        setLast(false, "nkys-stream.js が読み込まれていません", "", "load");
+        throw new Error("nkys-stream.js が読み込まれていません");
     }
-    throw new Error(last || "NKDLP failed");
+    try {
+        var body = await window.NKStream.nkdlpFetch(id, signal);
+        var d = nkdlpNormalize(body, id);
+        if (d && hasStreams(d)) {
+            setLast({ count: d.formatStreams.length + d.adaptiveFormats.length + (d.hlsUrl ? 1 : 0) });
+            return d;
+        }
+        var keys = Object.keys(body).slice(0, 12).join(", ");
+        setLast(false, "NKDLP の応答に再生できる形式がありません", "応答のキー: " + keys, "format");
+        throw new Error("NKDLP の応答に再生できる形式がありません");
+    }
+    catch (e) {
+        if ((e && e.name === "AbortError") || (signal && signal.aborted)) {
+            setLast(false, "読み込みを中断しました", "", "abort");
+            throw e;
+        }
+        if (!window.__nkdlpLast || window.__nkdlpLast.videoId !== id || window.__nkdlpLast.ok)
+            setLast(false, (e && e.message) || "NKDLP failed", e && e.extra, e && e.stage);
+        throw new Error((e && e.message) || "NKDLP failed");
+    }
 }
 /* NKDLP の応答を Invidious 互換（formatStreams / adaptiveFormats / hlsUrl）に変換する。
    Invidious 形式・Piped 形式はそのまま変換し、それ以外は url・高さ・種別（映像/音声）から判定する */
@@ -5142,7 +4969,44 @@ function nkdlpNormalize(d, id) {
             }
         });
     }
+    if (!out.formatStreams.length && !out.adaptiveFormats.length && !out.hlsUrl)
+        deepScanStreams(base, out, absNk, 0);
     return out;
+}
+/* 未知の応答形式用: 応答の中から URL を持つ要素と .m3u8 を拾い、映像/音声/HLS に振り分ける */
+function deepScanStreams(node, out, absNk, depth) {
+    if (!node || typeof node !== "object" || depth > 6)
+        return;
+    if (Array.isArray(node)) {
+        node.forEach(function (x) { deepScanStreams(x, out, absNk, depth + 1); });
+        return;
+    }
+    var u = node.url || node.link || node.src || node.href || node.downloadUrl || "";
+    if (typeof u === "string" && /^(https?:\/\/|\/)/.test(u)) {
+        u = absNk(u);
+        var mime = String(node.mimeType || node.mime || node.type || node.container || "").toLowerCase();
+        var h = parseInt(node.height, 10) || parseInt(String(node.quality || node.qualityLabel || "").replace(/\D/g, ""), 10) || 0;
+        var label = h ? h + "p" : String(node.qualityLabel || node.quality || "auto");
+        if (/m3u8/i.test(u) || /mpegurl/.test(mime)) {
+            if (!out.hlsUrl) out.hlsUrl = u;
+        }
+        else if (/^audio\//.test(mime) || node.hasVideo === false || node.audioOnly === true) {
+            out.adaptiveFormats.push({ url: u, type: mime || "audio/mp4", itag: String(node.itag || ""), qualityLabel: "", bitrate: +node.bitrate || 0 });
+        }
+        else if (node.hasAudio === false || node.videoOnly === true || /^video\//.test(mime) && node.hasAudio === false) {
+            out.adaptiveFormats.push({ url: u, type: mime || "video/mp4", itag: String(node.itag || ""), qualityLabel: label, bitrate: +node.bitrate || 0 });
+        }
+        else if (/^video\//.test(mime) || h || node.hasVideo === true || /mp4|webm/.test(u)) {
+            out.formatStreams.push({ url: u, type: mime && /\//.test(mime) ? mime : "video/mp4", itag: String(node.itag || ""), qualityLabel: label });
+        }
+        return;
+    }
+    Object.keys(node).forEach(function (k) {
+        var v = node[k];
+        if (typeof v === "string" && /m3u8/i.test(v) && /^https?:\/\//.test(v) && !out.hlsUrl)
+            out.hlsUrl = v;
+        else deepScanStreams(v, out, absNk, depth + 1);
+    });
 }
 /* 音楽・TV 用: 再生用ストリームの候補を返す（埋め込みは使わない） */
 window.__nkysGetStreams = function (id) {
