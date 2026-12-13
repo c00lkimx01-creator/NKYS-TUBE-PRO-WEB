@@ -3191,11 +3191,17 @@ function nkCcLoad(t, tl) {
     var key = t.raw + "|" + (tl || "");
     if (nkCcCache.has(key)) return nkCcCache.get(key);
     var base = function () {
+        if (t.cues)
+            return Promise.resolve(t.cues.map(function (c) { return { s: c.s, e: c.e, t: c.t }; }));
         return nkFetchText(t.raw).catch(function () { return nkFetchText("/api/public/px?u=" + encodeURIComponent(t.raw)); })
-            .then(nkParseVtt).catch(function () { return []; });
+            .then(nkCuesFromText).catch(function () { return []; });
     };
     var p;
     if (!tl || (t.lang && t.lang.split("-")[0] === tl)) p = base();
+    else if (t.cues) {
+        /* 事前に取得した字幕は、そのまま Google 翻訳で訳す */
+        p = base().then(function (b) { return b.length ? nkTranslateCues(b, tl) : b; });
+    }
     else {
         /* まずサーバー側翻訳（tlang）を試し、だめなら取得後に翻訳 */
         var u = t.raw + (t.raw.indexOf("?") >= 0 ? "&" : "?") + "tlang=" + encodeURIComponent(tl);
@@ -3286,11 +3292,11 @@ function nkMountExtras(box, ui, vp, opt) {
     ccWrap.hidden = !isVideo;
     if (isVideo)
         ccBtn.classList.add("nocc");
-    /* 字幕は Worker に /api/v1/captions が無いため無効（有効化するには CAPTIONS_ENABLED を true に） */
+    /* 字幕は NKDLP API（/api/subtitle/{id}）から取得し、取れない時だけ Invidious を試す（CAPTIONS_ENABLED で無効化できる） */
     var CAPTIONS_ENABLED = true;
     var capId = CAPTIONS_ENABLED && isVideo && opt && opt.v ? vidOf(opt.v) : "";
     if (capId) {
-        invCaptions(capId).then(function (list) {
+        nkdlpCaptions(capId).catch(function () { return invCaptions(capId); }).then(function (list) {
             tracks = list;
             if (!tracks.length) {
                 ccBtn.classList.add("nocc");
@@ -6269,6 +6275,74 @@ function invPlaylist(pid, signal) {
                 if (left === 0 && !done) reject(new Error("no invidious playlist"));
             });
         });
+    });
+}
+/* NKDLP の字幕 JSON（{ name, lang, auto, cues:[{start,end,text}] }）を {s,e,t} の配列に揃える */
+function nkNormCues(arr) {
+    return (arr || []).map(function (c) {
+        return { s: Number(c && c.start), e: Number(c && c.end), t: nkCcClean(String(c && c.text || "")).trim() };
+    }).filter(function (c) { return isFinite(c.s) && isFinite(c.e) && c.t; });
+}
+/* 字幕の本文（JSON の cues / WebVTT）を {s,e,t} の配列にする */
+function nkCuesFromText(txt) {
+    try {
+        var body = JSON.parse(txt);
+        if (body && Array.isArray(body.cues))
+            return nkNormCues(body.cues);
+    }
+    catch (_) { }
+    return nkParseVtt(txt);
+}
+/* 字幕 API の応答から字幕トラックを作る。
+   - {cues:[...]}（NKDLP の字幕 JSON）→ その場で字幕を使える（cues を保持）
+   - 字幕の配列 / {captions:[...]} → 各字幕の取得先（URL）を絶対URLにする
+   - WebVTT が直接返る → そのまま1本の字幕として扱う */
+function nkTracksFromText(txt, url, lang) {
+    var body = null;
+    try { body = JSON.parse(txt); } catch (_) { body = null; }
+    if (body && typeof body === "object" && !Array.isArray(body) && Array.isArray(body.cues)) {
+        var cues = nkNormCues(body.cues);
+        return cues.length ? [{ label: body.name || body.label || lang || "字幕", lang: body.lang || lang || "", raw: url, cues: cues, src: "" }] : [];
+    }
+    if (body && typeof body === "object") {
+        var raw = Array.isArray(body) ? body : (body.captions || body.subtitles || body.tracks || []);
+        return (raw || []).filter(function (x) { return x && (x.url || x.src || x.raw); }).map(function (x) {
+            var code = x.languageCode || x.language_code || x.lang || "";
+            return { label: x.label || x.name || code || "字幕", lang: code, raw: new URL(x.url || x.src || x.raw, NKDLP_API + "/").href, src: "" };
+        });
+    }
+    if (/^\s*WEBVTT/.test(txt)) {
+        var vc = nkParseVtt(txt);
+        return vc.length ? [{ label: "字幕", lang: lang || "", raw: url, cues: vc, src: "" }] : [];
+    }
+    return [];
+}
+/* NKDLP の字幕 API から字幕一覧を取得する（/api/subtitle/{videoid}?lang=ja など）。
+   日本語・英語の順に取りに行き、取れたものだけを一覧にする。どれも取れなければ失敗にして Invidious へ戻す。 */
+function nkdlpCaptions(vid) {
+    var base = NKDLP_API + "/api/subtitle/" + encodeURIComponent(vid);
+    var langs = ["ja", "en"];
+    return Promise.all(langs.map(function (lang) {
+        var url = base + "?lang=" + encodeURIComponent(lang);
+        return apiFetch(url, { headers: { accept: "application/json, text/vtt, text/plain, */*" } }, 15000)
+            .then(function (r) {
+                if (!r.ok)
+                    throw new Error("NKDLP subtitle HTTP " + r.status);
+                return r.text();
+            })
+            .then(function (txt) { return nkTracksFromText(txt, url, lang); })
+            .catch(function () { return []; });
+    })).then(function (groups) {
+        var seen = {}, list = [];
+        [].concat.apply([], groups).forEach(function (t) {
+            var k = t.lang || t.raw;
+            if (seen[k]) return;
+            seen[k] = 1;
+            list.push(t);
+        });
+        if (!list.length)
+            throw new Error("NKDLP subtitle: no tracks");
+        return list;
     });
 }
 /* 字幕一覧を Invidious から取得する（/api/v1/captions/{id}）。複数インスタンスへ同時に問い合わせ、最初に成功したものを使う。
