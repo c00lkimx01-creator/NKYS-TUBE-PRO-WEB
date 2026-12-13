@@ -3213,6 +3213,13 @@ function nkCcLoad(t, tl) {
     nkCcCache.set(key, p);
     return p;
 }
+/* 字幕を取りに行く動画ID。明示された id を優先し、無ければ v から推定する */
+function nkCaptionVid(opt) {
+    var id = opt && opt.id ? String(opt.id) : "";
+    if (/^[A-Za-z0-9_-]{11}$/.test(id))
+        return id;
+    return opt && opt.v ? vidOf(opt.v) : "";
+}
 function nkMountExtras(box, ui, vp, opt) {
     var q = function (s) { return ui.querySelector(s); };
     var autoBtn = q(".yt-auto"), ccBtn = q(".yt-cc"), ccWrap = q(".yt-ccwrap"), ccPop = q(".yt-cpop");
@@ -3294,7 +3301,7 @@ function nkMountExtras(box, ui, vp, opt) {
         ccBtn.classList.add("nocc");
     /* 字幕は NKDLP API（/api/subtitle/{id}）から取得し、取れない時だけ Invidious を試す（CAPTIONS_ENABLED で無効化できる） */
     var CAPTIONS_ENABLED = true;
-    var capId = CAPTIONS_ENABLED && isVideo && opt && opt.v ? vidOf(opt.v) : "";
+    var capId = CAPTIONS_ENABLED && isVideo ? nkCaptionVid(opt) : "";
     if (capId) {
         nkdlpCaptions(capId).catch(function () { return invCaptions(capId); }).then(function (list) {
             tracks = list;
@@ -6279,9 +6286,17 @@ function invPlaylist(pid, signal) {
 }
 /* NKDLP の字幕 JSON（{ name, lang, auto, cues:[{start,end,text}] }）を {s,e,t} の配列に揃える */
 function nkNormCues(arr) {
-    return (arr || []).map(function (c) {
+    var out = (arr || []).map(function (c) {
         return { s: Number(c && c.start), e: Number(c && c.end), t: nkCcClean(String(c && c.text || "")).trim() };
     }).filter(function (c) { return isFinite(c.s) && isFinite(c.e) && c.t; });
+    /* 自動生成字幕の「同じ文の重複」（直前と同一文・時間が重なる）を1つにまとめる */
+    for (var i = 1; i < out.length; i++) {
+        if (out[i].t === out[i - 1].t && out[i].s <= out[i - 1].e + .05) {
+            out[i - 1].e = Math.max(out[i - 1].e, out[i].e);
+            out.splice(i--, 1);
+        }
+    }
+    return out;
 }
 /* 字幕の本文（JSON の cues / WebVTT）を {s,e,t} の配列にする */
 function nkCuesFromText(txt) {
@@ -6322,16 +6337,27 @@ function nkTracksFromText(txt, url, lang) {
 function nkdlpCaptions(vid) {
     var base = NKDLP_API + "/api/subtitle/" + encodeURIComponent(vid);
     var langs = ["ja", "en"];
+    var fetchTrack = function (url, lang) {
+        var once = function () {
+            return apiFetch(url, { headers: { accept: "application/json, text/vtt, text/plain, */*" } }, 15000)
+                .then(function (r) {
+                    if (!r.ok) {
+                        var err = new Error("NKDLP subtitle HTTP " + r.status);
+                        err.status = r.status;
+                        throw err;
+                    }
+                    return r.text();
+                });
+        };
+        /* 通信の一時的な失敗だけ1回やり直す（404 など恒久的な不在は即あきらめる） */
+        return once().catch(function (e) {
+            if (e && e.status && e.status < 500) throw e;
+            return once();
+        }).then(function (txt) { return nkTracksFromText(txt, url, lang); })
+          .catch(function () { return []; });
+    };
     return Promise.all(langs.map(function (lang) {
-        var url = base + "?lang=" + encodeURIComponent(lang);
-        return apiFetch(url, { headers: { accept: "application/json, text/vtt, text/plain, */*" } }, 15000)
-            .then(function (r) {
-                if (!r.ok)
-                    throw new Error("NKDLP subtitle HTTP " + r.status);
-                return r.text();
-            })
-            .then(function (txt) { return nkTracksFromText(txt, url, lang); })
-            .catch(function () { return []; });
+        return fetchTrack(base + "?lang=" + encodeURIComponent(lang), lang);
     })).then(function (groups) {
         var seen = {}, list = [];
         [].concat.apply([], groups).forEach(function (t) {
@@ -8359,7 +8385,7 @@ function mountPlayer(mode, opt) {
             n.click();
     });
     keyBindings(vp);
-    nkYtControls(box, vp, { v: opt.v });
+    nkYtControls(box, vp, { v: opt.v, id: opt.id });
 }
 /* いま再生中の位置(秒) — モード切替時に引き継ぐ */
 function curPlayTime() {
