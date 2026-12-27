@@ -2865,25 +2865,32 @@ nav,#rail,.rail{border-right:1px solid var(--line)}
 
 <style>
 /* Home layout based on the supplied YouTube reference. */
-.home-feature-wrap{padding:14px 0 24px}
-.home-feature{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:32px;align-items:center;width:min(100%,1280px);margin:0 auto 24px;cursor:pointer}
-.home-feature-thumb{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:var(--bg-hover)}
-.home-feature-thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.home-feature-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,rgba(0,0,0,.2),transparent 60%)}
-.home-feature-play svg{width:56px;height:56px;padding:16px;fill:#fff;background:rgba(0,0,0,.58);border-radius:50%;opacity:.9}
-.home-feature-copy{min-width:0;padding:4px 12px}
-.home-feature-kicker{font-size:13px;color:var(--fg-dim);margin-bottom:10px}
-.home-feature-copy h2{font-size:20px;line-height:1.45;margin:0 0 10px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.home-feature-meta{font-size:13px;line-height:1.6;color:var(--fg-dim)}
-.home-feature-cta{margin-top:16px;border:0;border-radius:20px;padding:10px 18px;background:var(--chip-on);color:var(--bg);font-weight:500;cursor:pointer}
-.home-feature:hover .home-feature-cta{filter:brightness(.9)}
+.home-feature-wrap{padding:10px 0 18px}
+.home-top-grid,.home-video-section .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}
+.home-promo-card{min-width:0;cursor:pointer}
+.home-promo-thumb{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:var(--bg-hover)}
+.home-promo-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.home-promo-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,rgba(0,0,0,.16),transparent 62%)}
+.home-promo-play svg{width:46px;height:46px;padding:13px;fill:#fff;background:rgba(0,0,0,.58);border-radius:50%;opacity:.9}
+.home-promo-brand{display:flex;align-items:center;gap:12px;margin-top:12px;min-width:0}
+.home-promo-avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#f60;color:#fff;font-size:17px}
+.home-promo-brand div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.home-promo-brand strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-promo-brand span:not(.home-promo-avatar){font-size:12px;color:var(--fg-dim)}
+.home-promo-brand button{margin-left:auto;border:0;background:transparent;font-size:22px;cursor:pointer}
+.home-promo-title{margin:8px 0 10px;font-size:14px;line-height:1.4;color:var(--fg-dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-promo-actions{display:flex;gap:4px}
+.home-promo-actions button{flex:1;min-width:0;height:40px;border:0;border-radius:22px;background:var(--bg-hover);font-size:13px;cursor:pointer}
+.home-promo-actions button:last-child{background:var(--chip-on);color:var(--bg)}
+.home-promo-actions button:hover{filter:brightness(.9)}
+.home-section .short-card{width:calc((100vw - var(--rail) - 48px - 80px)/6);flex:0 0 calc((100vw - var(--rail) - 48px - 80px)/6);max-width:280px;min-width:190px}
 .home-video-section>.home-section-head{display:none}
-.home-video-section .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 16px;padding-bottom:18px}
+.home-video-section .grid{padding-bottom:18px}
 .home-video-section .card .thumb{border-radius:12px}
-.home-section.home-ghost{margin-top:28px}
-@media(max-width:1250px){.home-video-section .grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-feature{width:min(100%,1100px)}}
-@media(max-width:850px){.home-video-section .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-feature{grid-template-columns:1fr;gap:14px;width:100%;margin-bottom:16px}.home-feature-copy{padding:0 4px}.home-feature-copy h2{font-size:18px}}
-@media(max-width:560px){.home-video-section .grid{grid-template-columns:1fr;gap:24px}.home-feature-wrap{padding-top:6px}.home-feature-thumb{border-radius:10px}.home-feature-play svg{width:48px;height:48px;padding:14px}}
+.home-section.home-ghost{margin-top:30px}
+@media(max-width:1250px){.home-top-grid,.home-video-section .grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-section .short-card{width:220px;flex-basis:220px}}
+@media(max-width:850px){.home-top-grid,.home-video-section .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-section .short-card{width:190px;flex-basis:190px}}
+@media(max-width:560px){.home-top-grid,.home-video-section .grid{grid-template-columns:1fr;gap:24px}.home-feature-wrap{padding-top:6px}.home-promo-thumb{border-radius:10px}.home-promo-actions button{height:38px}.home-section .short-card{width:52vw;flex-basis:52vw}}
 </style>
 
 <header>
@@ -7178,22 +7185,22 @@ function renderGrid(list, mode) {
     return wrap;
 }
 function homeFeatured(v) {
-    var id = vidOf(v), box = el("article", "home-feature");
+    var id = vidOf(v), box = el("article", "home-promo-card");
     box.tabIndex = 0;
     box.setAttribute("role", "link");
     box.setAttribute("aria-label", "おすすめ動画: " + (v.title || "動画を再生"));
-    box.innerHTML = '<div class="home-feature-thumb"><img loading="eager" decoding="async" src="' + esc(thumbUrl(v, "h")) + '" alt="">' +
+    box.innerHTML = '<div class="home-promo-thumb"><img loading="eager" decoding="async" src="' + esc(thumbUrl(v, "h")) + '" alt="">' +
         (v.lengthSeconds ? '<span class="dur">' + fmtDur(v.lengthSeconds) + '</span>' : '') +
-        '<span class="home-feature-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>' +
-        '<div class="home-feature-copy"><div class="home-feature-kicker">おすすめ動画</div><h2>' + esc(v.title || "ピックアップ動画") + '</h2>' +
-        '<div class="home-feature-meta">' + esc(v.author || "") + (v.viewCount ? ' ・ ' + fmtNum(v.viewCount) + '回視聴' : '') + (v.publishedText ? ' ・ ' + esc(v.publishedText) : '') + '</div>' +
-        '<button class="home-feature-cta" type="button">今すぐ見る</button></div>';
+        '<span class="home-promo-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>' +
+        '<div class="home-promo-brand"><span class="home-promo-avatar">▶</span><div><strong>' + esc(v.author || "おすすめ動画") + '</strong><span>おすすめ ・ NKYS Tube Pro</span></div><button type="button" aria-label="その他">⋮</button></div>' +
+        '<div class="home-promo-title">' + esc(v.title || "おすすめ動画") + '</div>' +
+        '<div class="home-promo-actions"><button type="button">視聴する</button><button type="button">今すぐ見る</button></div>';
     box.onclick = function () { return go("/watch?v=" + id); };
     box.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); box.click(); } };
     return box;
 }
 /* ---------------- pages ---------------- */
-var HOME_CHIPS = ["すべて", "音楽", "ゲーム", "ニュース", "ライブ", "アニメ", "スポーツ", "料理", "学習", "テクノロジー", "コメディ"];
+var HOME_CHIPS = ["すべて", "ゲーム", "音楽", "MinecraftのMOD導入", "ミックス", "ライブ", "Minecraft", "プラットフォームゲーム", "ペット", "工芸品", "最近アップロードされた動画", "視聴済み", "新しい動画の発見"];
 var homeChip = "すべて";
 /* Home: siatube / Invidious / Piped / ytapi の4ソースを同時取得し、
    先到着・マージで表示。片方の障害でも他ソースでカバーする */
@@ -7338,7 +7345,7 @@ function homeRecFeed(signal) {
 }
 function pageHome() {
     return __awaiter(this, void 0, void 0, function () {
-        var root, featureSec, shortSec, shortShelf, normalSec, normalBox, signal, shortsPromise, feedPromise, shSeen, shPool, shLoading, shPage, shExhausted, appendShorts, loadMoreShorts, feedKey, paintFeed, cachedFeed;
+        var root, featureSec, shortSec, shortShelf, normalSec, normalBox, secondShortSec, secondShortShelf, laterSec, laterBox, signal, shortsPromise, feedPromise, shSeen, shPool, shLoading, shPage, shExhausted, appendShorts, loadMoreShorts, feedKey, paintFeed, cachedFeed;
         var _this = this;
         return __generator(this, function (_a) {
             setChips(HOME_CHIPS, homeChip, function (c) { homeChip = c; pageHome(); });
@@ -7359,9 +7366,23 @@ function pageHome() {
             normalBox.setAttribute("aria-busy", "true");
             normalBox.appendChild(ghostHomeVideos(8, true));
             normalSec.appendChild(normalBox);
-            root.appendChild(normalSec);
+            secondShortSec = el("section", "home-section home-ghost");
+            secondShortSec.innerHTML = shortSec.querySelector(".home-section-head").outerHTML;
+            secondShortShelf = el("div", "shelf-scroll");
+            secondShortShelf.setAttribute("aria-busy", "true");
+            secondShortShelf.appendChild(ghostHomeShorts(8));
+            secondShortSec.appendChild(secondShortShelf);
+            laterSec = el("section", "home-section home-video-section");
+            laterBox = el("div", "grid");
+            laterBox.setAttribute("aria-busy", "true");
+            laterBox.appendChild(ghostHomeVideos(8, true));
+            laterSec.appendChild(laterBox);
             root.appendChild(shortSec);
+            root.appendChild(normalSec);
+            root.appendChild(secondShortSec);
+            root.appendChild(laterSec);
             attachShelfArrows(shortShelf);
+            attachShelfArrows(secondShortShelf);
             signal = nav.abort.signal;
             shortsPromise = homeShortsFeed(signal).catch(function () { return []; });
             feedPromise = homeChip === "すべて" && hasPersonalData() ? homeRecFeed(signal) : homeFeed(homeChip, signal);
@@ -7429,11 +7450,21 @@ function pageHome() {
                 var all = items || [];
                 appendShorts(all.slice(0, 12));
                 shPool = all.slice(12);
+                secondShortShelf.innerHTML = "";
+                secondShortShelf.removeAttribute("aria-busy");
+                all.slice(12, 20).forEach(function (v) {
+                    var id = vidOf(v);
+                    if (!id || notShort(v)) return;
+                    shSeen.add(id);
+                    secondShortShelf.appendChild(shortCard(v));
+                });
+                if (!secondShortShelf.children.length)
+                    secondShortSec.remove();
                 if (!shortShelf.children.length) {
                     shortShelf.appendChild(el("div", "empty", "ショートを取得できませんでした"));
                     shExhausted = true;
                 }
-            }).catch(function () { return shortSec.remove(); });
+            }).catch(function () { shortSec.remove(); secondShortSec.remove(); });
             feedKey = "feed3_" + homeChip;
             paintFeed = function (data) {
                 if (signal.aborted)
@@ -7442,14 +7473,20 @@ function pageHome() {
                 featureSec.innerHTML = "";
                 featureSec.removeAttribute("aria-busy");
                 if (videos.length) {
-                    featureSec.appendChild(homeFeatured(videos[0]));
-                    videos = videos.slice(1);
+                    var topGrid = el("div", "grid home-top-grid");
+                    topGrid.appendChild(homeFeatured(videos[0]));
+                    videos.slice(1, 4).forEach(function (v, i) { topGrid.appendChild(videoCard(v, null, i)); });
+                    featureSec.appendChild(topGrid);
+                    videos = videos.slice(4);
                 }
                 normalBox.innerHTML = "";
                 normalBox.removeAttribute("aria-busy");
-                videos.forEach(function (v, i) { return normalBox.appendChild(videoCard(v, null, i)); });
+                videos.slice(0, 4).forEach(function (v, i) { return normalBox.appendChild(videoCard(v, null, i)); });
                 if (!normalBox.children.length)
                     normalBox.appendChild(el("div", "empty", "動画が見つかりませんでした"));
+                laterBox.innerHTML = "";
+                laterBox.removeAttribute("aria-busy");
+                videos.slice(4).forEach(function (v, i) { return laterBox.appendChild(videoCard(v, null, i + 4)); });
             };
             cachedFeed = LS.get(feedKey, null);
             if (cachedFeed && cachedFeed.length)
