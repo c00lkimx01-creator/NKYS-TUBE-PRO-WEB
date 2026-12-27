@@ -2523,6 +2523,9 @@ html.nk-amb-off .nk-glow{opacity:0 !important}
 #desc{border-radius:12px}
 .rel-item .thumb{border-radius:8px}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <style id="nk-yt-theme">
 /* ===== NKYS Tube Pro: YouTube風テーマ（v2 上書き） ===== */
@@ -14658,7 +14661,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
 <style id="nkys-siatube-look">
 /* siatube風の見た目調整: フォント・文字サイズ・カード・Shortsカードを動画と揃える。サイドバーの構造は変更しない */
 :root{
-  --sia-font:"Noto Sans Mono CJK JP","Noto Sans JP","Roboto Mono",Consolas,monospace;
+  --sia-font:Roboto,"Noto Sans JP",Arial,Meiryo,sans-serif;
   --sia-card:#181818;--sia-bd:#303030;--sia-r:8px;
 }
 :root[data-theme="light"]{--sia-card:#fff;--sia-bd:#e3e3e3}
@@ -14852,6 +14855,67 @@ body.is-watch #desc .desc-more{color:var(--brand);background:none;border:0;paddi
 :root[data-theme="light"] .nk-search-glow{opacity:.28}
 html.nk-amb-off .nk-search-glow{opacity:0 !important}
 @media (max-width:900px){.nk-search-glow{top:-40px;height:300px}}
+</style>
+<style id="youtube-reference-finish">
+:root{--yt-ref-font:Roboto,"Noto Sans JP",Arial,Meiryo,sans-serif}
+html,body,button,input,textarea,select,#sidebar,#main{font-family:var(--yt-ref-font)!important}
+body{font-size:14px;line-height:1.45;letter-spacing:0}
+
+/* Neutral YouTube loading placeholders */
+.skel,.ghost-video-thumb,.ghost-avatar,.ghost-line,.ghost-short,.gr-thumb,.g-thumb,.g-av,.channel-playlist-line,.sg-frame{
+  background-color:#202020!important
+}
+.skel{background-image:linear-gradient(100deg,#202020 12%,#2b2b2b 42%,#202020 72%)!important;background-size:220% 100%!important;animation:sh 1.55s ease-in-out infinite!important}
+.chBanner.skel{background-color:#202020!important;background-image:linear-gradient(100deg,#202020 12%,#2b2b2b 42%,#202020 72%)!important}
+.ghost-video-card,.home-ghost .ghost-video-card{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.ghost-video-card .ghost-video-thumb,.home-ghost .ghost-video-thumb{border-radius:12px!important}
+.ghost-video-meta{padding:0!important;margin-top:12px!important;align-items:flex-start}
+.ghost-avatar{width:36px!important;height:36px!important;border-radius:50%!important;flex:0 0 36px!important}
+.ghost-line{height:12px!important;border-radius:6px!important;margin-bottom:8px!important}
+.chPage .chBanner:not(.skel){background:#272727}
+
+/* YouTube-like video cards */
+.grid>.card{padding:0 0 8px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.grid>.card>.thumb,.list-item>.thumb,.rel-item>.thumb{border-radius:12px!important;overflow:hidden}
+.grid>.card .meta{position:relative;display:flex!important;align-items:flex-start;gap:12px!important;margin-top:12px!important;padding:0 28px 0 0!important}
+.grid>.card .meta>div{display:block!important;min-width:0;flex:1;padding:0!important}
+.grid>.card .meta>img.author-av{width:36px!important;height:36px!important;grid-row:auto!important;grid-column:auto!important;margin:0!important;border-radius:50%!important}
+.grid>.card .mtitle,.list-item .mtitle,.rel-item .mtitle{font-size:14px!important;font-weight:500!important;line-height:1.42!important;letter-spacing:0!important;min-height:0!important;padding:0!important;margin:0 0 5px!important;-webkit-line-clamp:2}
+.grid>.card .mtitle+.msub{font-size:12px!important;font-weight:400!important;line-height:18px!important;color:#aaa!important}
+.grid>.card .mtitle+.msub+.msub{font-size:12px!important;font-weight:400!important;line-height:18px!important;color:#aaa!important;margin-top:1px!important}
+.grid>.card .card-more{top:0!important;right:0!important;width:28px!important;height:32px!important}
+.grid>.card .thumb img{border-radius:inherit}
+.dur{font-size:12px!important;font-weight:500!important}
+
+/* Expanded navigation menu */
+#sidebar{width:250px!important;padding:8px 12px 20px!important;background:var(--bg)!important}
+#sidebar .snav{height:40px!important;min-height:40px!important;margin:0 0 2px!important;padding:0 12px!important;gap:24px!important;border-radius:10px!important;font-size:14px!important;font-weight:400!important;color:var(--fg)!important}
+#sidebar .snav:hover,#sidebar .subrow:hover{background:#272727!important;transform:none!important}
+#sidebar .snav svg{width:24px!important;height:24px!important;color:var(--fg)!important;fill:currentColor!important}
+#sidebar .snav.active,#sidebar .snav[aria-current="page"]{background:#272727!important;color:var(--fg)!important;font-weight:600!important}
+#sidebar .snav.active::after,#sidebar .snav[aria-current="page"]::after{display:none!important}
+#sidebar .snav.active svg,#sidebar .snav[aria-current="page"] svg{color:var(--fg)!important;fill:currentColor!important}
+#sidebar .stitle{padding:10px 12px!important;font-size:14px!important;font-weight:600!important}
+#sidebar .sdiv{height:1px!important;margin:12px 0!important;background:#303030!important}
+#sidebar .subrow{height:40px!important;padding:0 12px!important;gap:16px!important;border-radius:10px!important;font-size:14px!important}
+#sidebar .subrow img{width:24px!important;height:24px!important}
+#sidebar.mini{width:70px!important;padding:0 0 12px!important}
+#sidebar.mini .snav{width:70px!important;height:70px!important;margin:0!important;padding:0!important;gap:6px!important;border-radius:0!important;font-size:10px!important}
+#sidebar.mini .snav.active::after,#sidebar.mini .snav[aria-current="page"]::after{display:block!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;height:2px!important;background:#f03!important}
+
+/* Channel layout, Shorts grid, and watch page proportions */
+.chPage{width:min(100%,1280px)!important;max-width:1280px!important;margin-left:auto!important;margin-right:auto!important}
+.chPage .chBanner,.channel-loading .chBanner{width:100%!important;aspect-ratio:6.2/1!important;border-radius:12px!important}
+.chPage .grid,.channel-loading .ghost-channel-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px 16px!important}
+.shortsGrid{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important}
+.watch{grid-template-columns:minmax(0,1fr) minmax(420px,520px)!important;gap:16px!important;max-width:none!important;padding:16px!important}
+.watch #side .rel-item{display:grid!important;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)!important;gap:12px!important;align-items:start!important;margin-bottom:10px!important}
+.watch #side .rel-item .thumb{width:100%!important;min-width:0!important;aspect-ratio:16/9!important}
+.watch #side .rel-item .mtitle{font-size:14px!important;line-height:1.4!important}
+.watch #side .rel-item .msub{font-size:12px!important}
+@media(max-width:1200px){.watch{grid-template-columns:minmax(0,1fr) 380px!important}.shortsGrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+@media(max-width:900px){.watch{grid-template-columns:1fr!important;padding:12px!important}.chPage .grid,.channel-loading .ghost-channel-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.shortsGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:600px){.chPage .grid,.channel-loading .ghost-channel-grid{grid-template-columns:1fr!important}.shortsGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#sidebar.open{width:250px!important}}
 </style>
 </body>
 </html>
